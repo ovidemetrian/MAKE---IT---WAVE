@@ -92,14 +92,19 @@ async function pick(list, test) { for (const c of list) { try { const r = await 
 async function render(m) {
   const src = m.wav ? await openWav(m.file) : openDecoded(m.channels, m.rate);
   if (!src) throw new Error("This WAV type isn't supported. Try another file.");
-  const W = m.vertical ? 1080 : 1920, H = m.vertical ? 1920 : 1080;
+  // the shape: horizontal (YouTube, TV), vertical (Shorts, Reels) or square (Instagram); HD or 4K
   const dur = src.frames / src.rate, total = Math.ceil(dur * FPS);
-  // size the picture quality to the length: ~4 Mbps for songs, down to ~2.5 Mbps for an hour (≈1.2 GB)
-  const vbps = Math.round(Math.max(2.5e6, Math.min(6e6, 9.6e9 / Math.max(dur, 1))));
-
-  // ── pick encoders the phone actually has: H.264 + AAC first (YouTube's favourite), then VP9 / Opus ──
+  const base = m.shape === "v" ? [1080, 1920] : m.shape === "s" ? [1080, 1080] : [1920, 1080];
+  let k4 = !!m.k4, W, H, vbps, vcodec = null;
   const vcfg = c => ({ codec: c, width: W, height: H, bitrate: vbps, framerate: FPS, latencyMode: "quality", avc: c.startsWith("avc") ? { format: "avc" } : undefined });
-  const vcodec = await pick(["avc1.640028", "avc1.4d0028", "avc1.42e028", "vp09.00.40.08", "av01.0.08M.08"], c => VideoEncoder.isConfigSupported(vcfg(c)));
+  for (const tryK4 of k4 ? [true, false] : [false]) {
+    const z = tryK4 ? 2 : 1; W = base[0] * z; H = base[1] * z;
+    // size the picture quality to the length: up to 6 Mbps in HD (16 in 4K), less for long files (an HD hour ≈ 1.2 GB)
+    const px = W * H / (1920 * 1080);
+    vbps = Math.round(Math.max(2.5e6 * px * (tryK4 ? .7 : 1), Math.min(6e6 * px * (tryK4 ? .7 : 1), 9.6e9 * (tryK4 ? 3 : 1) / Math.max(dur, 1))));
+    vcodec = await pick(tryK4 ? ["avc1.640033", "avc1.4d0033", "vp09.00.51.08", "av01.0.12M.08"] : ["avc1.640028", "avc1.4d0028", "avc1.42e028", "vp09.00.40.08", "av01.0.08M.08"], c => VideoEncoder.isConfigSupported(vcfg(c)));
+    if (vcodec) { k4 = tryK4; break; }
+  }
   if (!vcodec) throw new Error("This phone can't make video here. Try Chrome on Android, or a computer.");
   let arate = src.rate, ach = src.channels;
   const acfg = (c, r) => ({ codec: c, sampleRate: r, numberOfChannels: ach, bitrate: 128000 });
@@ -109,7 +114,7 @@ async function render(m) {
 
   // ── output file in private app storage, written as it goes ──
   const dir = await navigator.storage.getDirectory();
-  const fh = await dir.getFileHandle("render.mp4", { create: true });
+  const fh = await dir.getFileHandle(m.out || "render.mp4", { create: true });
   const io = await fh.createSyncAccessHandle(); io.truncate(0);
   const muxer = new Mp4Muxer.Muxer({
     target: new Mp4Muxer.StreamTarget({ onData: (d, pos) => io.write(d, { at: pos }), chunked: true, chunkSize: 8 << 20 }),
@@ -128,19 +133,19 @@ async function render(m) {
   let viz = null, mdc = null, lastPreset = -1;
   const tb = new Uint8Array(WIN), tl = new Uint8Array(WIN), tr = new Uint8Array(WIN);
   if (m.style === "milkdrop") {
-    const md = milkdrop(); const mw = Math.round(W / 1.5), mh = Math.round(H / 1.5);
+    const md = milkdrop(), sc = Math.min(1, 1280 / Math.max(W, H)), mw = Math.round(W * sc), mh = Math.round(H * sc);
     mdc = new OffscreenCanvas(mw, mh);
     viz = md.bc.createVisualizer(null, mdc, { width: mw, height: mh, pixelRatio: 1, textureRatio: 1 });
     for (let i = 0; i < 100 && self.mdPending > 0; i++) await new Promise(r => setTimeout(r, 30));   // wait for its textures
   }
   const nextPreset = blend => { const md = MD; for (let tries = 0; tries < 5; tries++) { let i = Math.floor(Math.random() * md.names.length); if (i === lastPreset) i = (i + 1) % md.names.length;
     try { viz.loadPreset(md.presets[md.names[i]], blend); lastPreset = i; return; } catch {} } };
-  const st = Scene.makeState(), spec = new Float32Array(WIN / 2), mono = new Float32Array(WIN);
+  const st = Scene.makeState(); st.hostsOn = m.hosts !== false; const spec = new Float32Array(WIN / 2), mono = new Float32Array(WIN);
   const spf = src.rate / FPS;                       // audio samples per video frame
   const BLOCK = Math.round(src.rate * 2);           // read audio 2 s at a time
   let blockStart = -1, block = null, audioSent = 0;
   const t0 = Date.now(); let lastMsg = 0;
-  postMessage({ type: "start", duration: dur, width: W, height: H, codec: vcodec, acodec, mbps: vbps / 1e6 });
+  postMessage({ type: "start", duration: dur, width: W, height: H, k4, wanted4k: !!m.k4, codec: vcodec, acodec, mbps: vbps / 1e6 });
 
   for (let f = 0; f < total; f++) {
     if (stop) break;
@@ -164,9 +169,10 @@ async function render(m) {
       viz.render({ audioLevels: { timeByteArray: tb, timeByteArrayL: tl, timeByteArrayR: tr }, elapsedTime: 1 / FPS });
       cx.drawImage(mdc, 0, 0, W, H);
     } else {
-      Scene.feed(st, mono, Scene.spectrum(mono, spec));
+      Scene.feed(st, mono, Scene.spectrum(mono, spec), src.rate);
       Scene.draw(cx, W, H, f / FPS, st, m.style);
     }
+    if (m.mark) Scene.mark(cx, W, H);
     const vf = new VideoFrame(cv, { timestamp: Math.round(f * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
     venc.encode(vf, { keyFrame: f % (FPS * 2) === 0 }); vf.close();
 
@@ -192,5 +198,5 @@ async function render(m) {
   await venc.flush(); await aenc.flush();
   if (failed) throw failed;
   muxer.finalize(); io.flush(); const size = io.getSize(); io.close();
-  postMessage({ type: stop ? "stopped" : "done", size, seconds: (Date.now() - t0) / 1000, length: stop ? null : dur });
+  postMessage({ type: stop ? "stopped" : "done", size, seconds: (Date.now() - t0) / 1000, length: stop ? null : dur, width: W, height: H });
 }

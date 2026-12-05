@@ -8,10 +8,10 @@
   const SPARKS = Array.from({ length: 70 }, (_, i) => ({ x: rnd(i + 1), y: rnd(i + 99), p: rnd(i + 7) * TAU, s: .6 + rnd(i + 3) * 1.6, v: .3 + rnd(i + 11) * 1.4 }));
 
   // smoothed audio state lives here so preview and render move the same way
-  function makeState() { return { bass: 0, mid: 0, high: 0, level: 0, kick: 0, wave: new Float32Array(160), bands: new Float32Array(40), peaks: new Float32Array(40), pv: new Float32Array(40) }; }
+  function makeState() { return { host: .5, hv: .5, lo: 125, hi: 205, hostsOn: true, bass: 0, mid: 0, high: 0, level: 0, kick: 0, wave: new Float32Array(160), bands: new Float32Array(40), peaks: new Float32Array(40), pv: new Float32Array(40) }; }
 
   // feed one frame of audio: mono samples (any length ≥ 512) and a magnitude spectrum (bins 0..n)
-  function feed(st, samples, spec) {
+  function feed(st, samples, spec, rate) {
     let b = 0, m = 0, h = 0; const n = spec.length;
     const e1 = Math.max(2, n * .02 | 0), e2 = Math.max(e1 + 1, n * .18 | 0);
     for (let i = 1; i < n; i++) { const v = spec[i]; if (i < e1) b += v; else if (i < e2) m += v; else h += v; }
@@ -30,6 +30,7 @@
       B[k] = v > B[k] ? B[k] + (v - B[k]) * .6 : B[k] * .86;
       if (B[k] >= st.peaks[k]) { st.peaks[k] = B[k]; st.pv[k] = 0; } else { st.pv[k] += .0022; st.peaks[k] = Math.max(0, st.peaks[k] - st.pv[k]); }
     }
+    if (st.hostsOn && rate) hosts(st, samples, rate, rms);
     // waveform: 160 points across, smoothed so the line dances instead of buzzing
     const W = st.wave, step = samples.length / W.length;
     const raw = st.raw || (st.raw = new Float32Array(W.length));
@@ -37,7 +38,46 @@
     for (let i = 0; i < W.length; i++) { const v = (raw[Math.max(0, i - 2)] + 2 * raw[Math.max(0, i - 1)] + 3 * raw[i] + 2 * raw[Math.min(W.length - 1, i + 1)] + raw[Math.min(W.length - 1, i + 2)]) / 9; W[i] = W[i] * .5 + v * 1.4 * .5; }
   }
 
+  // TWO HOSTS: a NotebookLM podcast has two voices, usually one lower and one higher. Track the voice pitch,
+  // learn the two voices as it goes, and lean the picture amber for one and blue for the other.
+  // It works from pitch only, so it's approximate: close voices, music or overlap just make it drift gently.
+  const dec = new Float32Array(256);
+  function hosts(st, x, rate, rms) {
+    if (rms < .012) return;                                   // silence: hold the last colour
+    const D = 4, n = Math.min(dec.length, x.length / D | 0), r = rate / D;
+    for (let i = 0; i < n; i++) dec[i] = (x[i * D] + x[i * D + 1] + x[i * D + 2] + x[i * D + 3]) * .25;
+    const lmin = Math.max(2, r / 330 | 0), lmax = Math.min(n - 40, r / 70 | 0);
+    let best = 0, bl = 0, e0 = 0;
+    for (let i = 0; i < n; i++) e0 += dec[i] * dec[i];
+    for (let l = lmin; l <= lmax; l++) {
+      let c = 0, e1 = 0; for (let i = 0; i + l < n; i++) { c += dec[i] * dec[i + l]; e1 += dec[i + l] * dec[i + l]; }
+      c /= Math.sqrt(e0 * e1) + 1e-9; if (c > best) { best = c; bl = l; }
+    }
+    if (best < .55 || !bl) return;                            // not a clear voice
+    const f = r / bl, nearLo = Math.abs(f - st.lo) < Math.abs(f - st.hi);
+    if (nearLo) st.lo += (f - st.lo) * .02; else st.hi += (f - st.hi) * .02;
+    if (st.hi - st.lo < 35) { const m = (st.hi + st.lo) / 2; st.lo = m - 17.5; st.hi = m + 17.5; }
+    st.hv += ((nearLo ? 0 : 1) - st.hv) * .12;              // vote, then glide
+  }
+  const AMBER = [255, 150, 30], BLUE = [70, 130, 255];
+  function tint(c, h, k) {                                    // lean a colour toward the speaking host
+    const tgt = h < .5 ? AMBER : BLUE, a = Math.abs(h - .5) * 2 * k;
+    return [c[0] + (tgt[0] - c[0]) * a | 0, c[1] + (tgt[1] - c[1]) * a | 0, c[2] + (tgt[2] - c[2]) * a | 0];
+  }
+
+  // MADE BY OVI, small, in a corner of the video (optional)
+  function mark(cx, w, h) {
+    const u = Math.min(w, h), fs = Math.max(10, u * .019);
+    cx.save(); cx.font = "800 " + fs + "px Montserrat, 'Helvetica Neue', Arial, sans-serif"; cx.textAlign = "right"; cx.textBaseline = "alphabetic";
+    if ("letterSpacing" in cx) cx.letterSpacing = (fs * .28) + "px";
+    cx.fillStyle = "rgba(0,0,0,.35)"; cx.fillText("MADE BY OVI", w - u * .035 + 1, h - u * .035 + 1);
+    cx.fillStyle = "rgba(255,255,255,.62)"; cx.fillText("MADE BY OVI", w - u * .035, h - u * .035);
+    cx.restore();
+  }
+
   function draw(cx, w, h, t, st, style) {
+    st.host += (st.hv - st.host) * .05;                        // the colour change takes about a second
+    const H = st.hostsOn ? st.host : .5;
     const u = Math.min(w, h), drift = t * .05;
     // 1. the field: amber left → navy right, breathing with the bass
     const g = cx.createLinearGradient(0, 0, w, h * .3);
@@ -58,6 +98,15 @@
       rg.addColorStop(0, `rgba(${c[0]},${c[1]},${c[2]},${al})`); rg.addColorStop(1, `rgba(${c[0]},${c[1]},${c[2]},0)`);
       cx.fillStyle = rg; cx.fillRect(x - r, y - r, r * 2, r * 2);
     }
+    // the speaking host lights their side: amber from the left, blue from the right
+    if (st.hostsOn) {
+      const L = Math.max(0, 1 - H * 2) * (.5 + st.level), R = Math.max(0, H * 2 - 1) * (.5 + st.level);
+      for (const [gx, c, a] of [[w * .12, AMBER, L], [w * .88, BLUE, R]]) {
+        if (a < .02) continue; const rr = Math.max(w, h) * .62, rg = cx.createRadialGradient(gx, h / 2, 0, gx, h / 2, rr);
+        rg.addColorStop(0, `rgba(${c[0]},${c[1]},${c[2]},${.45 * a})`); rg.addColorStop(1, `rgba(${c[0]},${c[1]},${c[2]},0)`);
+        cx.fillStyle = rg; cx.fillRect(0, 0, w, h);
+      }
+    }
     // 3. slow rotating rays from the centre
     const ox = w / 2, oy = h / 2, R = Math.hypot(w, h) * .6, rot = t * .04;
     cx.fillStyle = `rgba(255,236,200,${.035 + st.high * .05})`;
@@ -73,6 +122,7 @@
       const x = ((s.x + t * .004 * s.v) % 1) * w, y = s.y * h, r = s.s * u / 540 * (1 + st.kick * .8);
       cx.fillStyle = `rgba(255,255,240,${al})`; cx.beginPath(); cx.arc(x, y, r, 0, TAU); cx.fill();
     }
+    st.tintH = H;
     if (style === "bars") bars(cx, w, h, t, st, u, oy);
     else if (style === "ring") ring(cx, w, h, t, st, u, ox, oy);
     else waves(cx, w, h, t, st, u, oy);
@@ -90,7 +140,7 @@
   function waves(cx, w, h, t, st, u, oy) {
     const W = st.wave, n = W.length, amp = h * (.16 + st.level * .4);
     for (let k = 0; k < 3; k++) {
-      const c = WAVES[k], ph = t * (1.2 + k * .5) + k * 2.1, sh = (k - 1) * u * .018;
+      const c = tint(WAVES[k], st.tintH, .7), ph = t * (1.2 + k * .5) + k * 2.1, sh = (k - 1) * u * .018;
       cx.beginPath();
       for (let i = 0; i <= n; i++) {
         const x = i / n * w, j = Math.min(n - 1, i);
@@ -109,7 +159,7 @@
     const B = st.bands, P = st.peaks, n = B.length * 2, gap = w * .9 / n, bw = gap * .62, x0 = w * .05, H = Math.min(h * .36, u * .42);
     for (let i = 0; i < n; i++) {
       const k = i < n / 2 ? n / 2 - 1 - i : i - n / 2;          // bass in the middle, highs to the edges
-      const v = B[k], c = tri(i / (n - 1)), x = x0 + i * gap + (gap - bw) / 2, bh = Math.max(u * .006, v * H);
+      const v = B[k], c = tint(tri(i / (n - 1)), st.tintH, .5), x = x0 + i * gap + (gap - bw) / 2, bh = Math.max(u * .006, v * H);
       cx.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},.22)`; cx.fillRect(x - bw * .35, oy - bh - u * .01, bw * 1.7, bh * 2 + u * .02);   // glow
       const g = cx.createLinearGradient(0, oy - bh, 0, oy + bh);
       g.addColorStop(0, `rgba(${Math.min(255, c[0] + 70)},${Math.min(255, c[1] + 70)},${Math.min(255, c[2] + 70)},.95)`); g.addColorStop(.5, `rgba(${c[0]},${c[1]},${c[2]},.9)`); g.addColorStop(1, `rgba(${Math.min(255, c[0] + 70)},${Math.min(255, c[1] + 70)},${Math.min(255, c[2] + 70)},.95)`);
@@ -127,7 +177,7 @@
     cx.fillStyle = gl; cx.beginPath(); cx.arc(ox, oy, r0 * 1.25, 0, TAU); cx.fill();
     cx.lineCap = "round";
     for (let i = 0; i < n; i++) {
-      const k = i < NB ? i : n - 1 - i, a = rot + i / n * TAU - Math.PI / 2, v = B[k], c = tri((Math.sin(a - rot + t * .3) + 1) / 2);
+      const k = i < NB ? i : n - 1 - i, a = rot + i / n * TAU - Math.PI / 2, v = B[k], c = tint(tri((Math.sin(a - rot + t * .3) + 1) / 2), st.tintH, .5);
       const ca = Math.cos(a), sa = Math.sin(a), r1 = r0 + u * .012, r2 = r1 + u * .01 + v * L;
       cx.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},.28)`; cx.lineWidth = u * .02; cx.beginPath(); cx.moveTo(ox + ca * r1, oy + sa * r1); cx.lineTo(ox + ca * r2, oy + sa * r2); cx.stroke();
       cx.strokeStyle = `rgba(${Math.min(255, c[0] + 60)},${Math.min(255, c[1] + 60)},${Math.min(255, c[2] + 60)},.95)`; cx.lineWidth = u * .008; cx.stroke();
@@ -160,5 +210,5 @@
     return out;
   }
 
-  root.Scene = { makeState, feed, draw, spectrum };
+  root.Scene = { makeState, feed, draw, spectrum, mark };
 })(typeof self !== "undefined" ? self : window);

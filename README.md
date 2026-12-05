@@ -6,7 +6,11 @@ Live: https://ovidemetrian.github.io/MAKE---IT---WAVE/ · installable from the p
 
 ## How it works
 - **Looks:** Waves, Bars (bouncing equalizer), Ring, and **MilkDrop**, the Winamp classic, with a random preset every 25 seconds.
-- **Red key:** load audio · **Amber key:** play / pause · **Blue key:** make the video, horizontal (YouTube) or vertical.
+- **Red key:** load one audio file or many (they play in order) · **Amber key:** play / pause · **Blue key:** make the videos.
+- **Every screen in one tap:** horizontal (YouTube, TV), vertical (Shorts, Reels), square (Instagram), any or all, each laid out for its own shape. **HD or 4K** for the big screen.
+- **Batch:** load several files, tap MAKE once, get one video per file per shape. Save each, or SAVE ALL.
+- **Two hosts:** for NotebookLM podcasts, the picture leans amber when one voice speaks and blue when the other does (from voice pitch, so approximate).
+- **MADE BY OVI:** a small corner signature in the video (switchable), and the app's badge sits in the top-right corner: drag it anywhere, tap it for About, or switch it off.
 - The video is **built frame by frame from the sound file**, in a background worker. It is not filmed off the screen, so the sound doesn't need to play, and a phone call or another app only pauses it.
 - It is written straight into the phone's private app storage (OPFS), so a one-hour podcast never has to fit in memory. NotebookLM's WAV download is read piece by piece.
 - H.264 + AAC MP4 where the phone supports it (VP9 / Opus as fallback). About 1.2 GB for an hour.

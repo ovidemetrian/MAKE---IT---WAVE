@@ -38,6 +38,21 @@
   .row .key { width: 30%; aspect-ratio: auto; padding: 5% 0; border-radius: 1.6vmin; font-size: max(12px, 2.6vmin); letter-spacing: .06em; display: flex; flex-direction: column; align-items: center; gap: .8vmin; }
   .shape { border: .5vmin solid #fff; border-radius: .6vmin; }
   .shape.h { width: 9vmin; height: 5vmin; } .shape.v { width: 5vmin; height: 9vmin; }
+  .lbl { margin-top: 4%; letter-spacing: .2em; font-weight: 800; }
+  .opts { margin-top: 2%; gap: 3%; }
+  .opt { flex: 1; max-width: 32%; padding: 3.2% 0; border-radius: 1.4vmin; border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.08); color: rgba(255,255,255,.7);
+    font: 800 max(10px, 2.1vmin)/1.1 Montserrat, Arial, sans-serif; letter-spacing: .08em; display: flex; flex-direction: column; align-items: center; gap: .8vmin; cursor: pointer; backdrop-filter: blur(4px); }
+  .opt.on { color: #fff; border-color: var(--amber2); background: rgba(244,179,34,.18); box-shadow: 0 0 1.8vmin rgba(244,179,34,.55), inset 0 0 1vmin rgba(244,179,34,.25); }
+  .opt .shape { transform: scale(.75); }
+  .shape.q { width: 7vmin; height: 7vmin; }
+  .qnote { min-height: 1.4em; }
+  .link { background: none; border: 0; color: rgba(255,255,255,.55); font: 800 max(10px, 1.8vmin) Montserrat, Arial, sans-serif; letter-spacing: .25em; cursor: pointer; }
+  .outs { margin-top: 3%; max-height: 40vmin; overflow: auto; text-align: left; }
+  .out { display: flex; align-items: center; gap: 3%; padding: 1.6% 0; border-bottom: 1px solid rgba(255,255,255,.12); font-size: max(11px, 2vmin); }
+  .out .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .out .sz { color: rgba(255,255,255,.6); }
+  .out .key { width: auto; aspect-ratio: auto; padding: 1.4vmin 2.6vmin; border-radius: 1.2vmin; font-size: max(10px, 1.8vmin); }
+  .badge[hidden] { display: none; }
   .ring { width: 42%; aspect-ratio: 1; margin: 0 auto; position: relative; }
   .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
   .ring .pct { position: absolute; inset: 0; display: grid; place-items: center; font-size: 6vmin; font-weight: 800; }
@@ -69,12 +84,26 @@
   </div>
 
   <div class="panel pick" hidden><div class="box">
-    <div class="small">Make the video</div>
-    <div class="row">
-      <button class="key k-blue go" data-v="0"><span class="shape h"></span>HORIZONTAL</button>
-      <button class="key k-red go" data-v="1"><span class="shape v"></span>VERTICAL</button>
+    <div class="small lbl">SHAPES · pick one or more</div>
+    <div class="row opts">
+      <button class="opt" data-o="h"><span class="shape h"></span>HORIZONTAL</button>
+      <button class="opt" data-o="v"><span class="shape v"></span>VERTICAL</button>
+      <button class="opt" data-o="s"><span class="shape q"></span>SQUARE</button>
     </div>
-    <div class="row"><button class="key k-amber cancel" style="width:30%">BACK</button></div>
+    <div class="small lbl">QUALITY</div>
+    <div class="row opts">
+      <button class="opt" data-o="hd">HD</button>
+      <button class="opt" data-o="k4">4K · TV</button>
+    </div>
+    <div class="small lbl">EXTRAS</div>
+    <div class="row opts">
+      <button class="opt" data-o="hosts">TWO HOSTS</button>
+      <button class="opt" data-o="mark">MADE BY OVI</button>
+      <button class="opt" data-o="badge">BADGE</button>
+    </div>
+    <div class="note qnote"></div>
+    <div class="row"><button class="key k-blue go">MAKE</button><button class="key k-amber cancel">BACK</button></div>
+    <div class="row"><button class="link aboutlink">ABOUT</button></div>
   </div></div>
 
   <div class="panel work" hidden><div class="box">
@@ -85,9 +114,10 @@
   </div></div>
 
   <div class="panel done" hidden><div class="box">
-    <div class="note dnote">Your video is ready.</div>
+    <div class="note dnote">Your videos are ready.</div>
+    <div class="outs"></div>
     <div class="row">
-      <button class="key k-blue save">SAVE</button>
+      <button class="key k-blue saveall">SAVE ALL</button>
       <button class="key k-amber again">NEW</button>
     </div>
   </div></div>
@@ -95,7 +125,7 @@
 
 <button class="badge">MADE BY OVI</button>
 <div class="about" hidden></div>
-<input type="file" class="picker" accept="audio/*,.wav,.mp3,.m4a,.aac,.flac,.ogg" hidden>
+<input type="file" class="picker" accept="audio/*,.wav,.mp3,.m4a,.aac,.flac,.ogg" multiple hidden>
 <audio class="player" preload="auto"></audio>
 
 <script src="scene.js"></script>
@@ -103,7 +133,7 @@
 (() => {
   const $ = s => document.querySelector(s);
   const view = $(".view"), vx = view.getContext("2d", { alpha: false }), player = $(".player"), picker = $(".picker");
-  let file = null, actx = null, an = null, srcNode = null, worker = null, wake = null, outName = "";
+  let actx = null, an = null, srcNode = null, worker = null, wake = null, outName = "";
   const st = Scene.makeState(), td = new Float32Array(2048), win = new Float32Array(1024), spec = new Float32Array(512);
   const fmt = s => { s = Math.max(0, Math.round(s)); const h = s / 3600 | 0, m = (s % 3600) / 60 | 0, x = s % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); };
 
@@ -114,7 +144,7 @@
   function frame(now) {
     if (an && !player.paused) {
       an.getFloatTimeDomainData(td); win.set(td.subarray(512, 1536));
-      Scene.feed(st, win, Scene.spectrum(win, spec));
+      Scene.feed(st, win, Scene.spectrum(win, spec), actx.sampleRate);
     } else { win.fill(0); for (let i = 0; i < win.length; i++) win[i] = Math.sin(now / 900 + i / 60) * .04; Scene.feed(st, win, Scene.spectrum(win, spec)); }
     if (look === "milkdrop") { if (viz) viz.render(); }
     else Scene.draw(vx, view.width, view.height, Math.max(0, now - t0) / 1000, st, look);
@@ -133,6 +163,7 @@
   const setPlayIcon = () => { $(".ico").setAttribute("d", player.paused ? "M8 5l11 7-11 7z" : "M6 5h4v14H6zM14 5h4v14h-4z"); $(".play").classList.toggle("on", !player.paused); };
   player.addEventListener("play", setPlayIcon); player.addEventListener("pause", setPlayIcon); player.addEventListener("ended", setPlayIcon);
 
+  const badge = $(".badge");
   // the look: Waves, Bars (bouncing equalizer) or Ring. The background is the same for all three.
   const LOOKS = { milkdrop: "M12 2c1 3 4 3 6 2-1 3 0 6 3 7-3 1-4 4-2 7-3-1-6 0-7 3-1-3-4-4-7-3 1-3 0-6-3-7 3-1 4-4 3-7 3 1 6 0 7-2zm0 6a4 4 0 1 0 .01 0z", waves: "M2 12c3-6 5-6 7 0s4 6 6 0 4-6 7 0", bars: "M3 9h2v6H3zM7 5h2v14H7zM11 8h2v8h-2zM15 3h2v18h-2zM19 9h2v6h-2z", ring: "M12 4a8 8 0 1 0 .01 0zm0 3a5 5 0 1 1-.01 0z" };
   const ORDER = ["waves", "bars", "ring", "milkdrop"];
@@ -170,64 +201,110 @@
   function mdNext(blend) { if (!viz) return; for (let t = 0; t < 5; t++) { try { viz.loadPreset(mdPresets[mdNames[Math.random() * mdNames.length | 0]], blend); return; } catch {} } }
   addEventListener("resize", () => { if (viz) { const r = mdView.getBoundingClientRect(); mdView.width = r.width | 0; mdView.height = r.height | 0; viz.setRendererSize(mdView.width, mdView.height); } });
   mdSetup();
+  // options, remembered between visits
+  const DEF = { h: true, v: false, s: false, k4: false, hosts: true, mark: true, badge: true };
+  let opt = Object.assign({}, DEF); try { Object.assign(opt, JSON.parse(localStorage.getItem("miw-opt") || "{}")); } catch {}
+  const saveOpt = () => { try { localStorage.setItem("miw-opt", JSON.stringify(opt)); } catch {} };
+  const shapesOf = () => ["h", "v", "s"].filter(k => opt[k]);
+  function paintOpts() {
+    document.querySelectorAll(".opt").forEach(b => { const k = b.dataset.o; b.classList.toggle("on", k === "hd" ? !opt.k4 : !!opt[k]); });
+    const n = files.length, sh = shapesOf().length, total = n * sh;
+    $(".qnote").textContent = total ? (n > 1 ? n + " files × " : "") + sh + (sh > 1 ? " shapes" : " shape") + " = " + total + (total > 1 ? " videos" : " video") + (opt.k4 ? " in 4K" : "") : "Pick at least one shape.";
+    $(".go").disabled = !total; badge.hidden = !opt.badge;
+  }
+  document.querySelectorAll(".opt").forEach(b => b.addEventListener("click", () => {
+    const k = b.dataset.o;
+    if (k === "hd") opt.k4 = false; else if (k === "k4") opt.k4 = true; else opt[k] = !opt[k];
+    if (k === "hosts") st.hostsOn = opt.hosts;
+    saveOpt(); paintOpts();
+  }));
+
+  // the queue: load one file or many; the preview plays them in order
+  let files = [], cur = 0;
+  function playAt(i) { if (!files.length) return; cur = (i + files.length) % files.length; player.src = URL.createObjectURL(files[cur]); graph(); player.play().catch(() => {});
+    const n = $(".lookname"); n.textContent = files.length > 1 ? (cur + 1) + " / " + files.length : ""; n.style.opacity = 1; clearTimeout(nameTimer); nameTimer = setTimeout(() => n.style.opacity = 0, 1600); }
+  player.addEventListener("ended", () => { if (files.length > 1 && cur < files.length - 1) playAt(cur + 1); });
   $(".load").addEventListener("click", () => picker.click());
   picker.addEventListener("change", () => {
-    const f = picker.files[0]; picker.value = ""; if (!f) return;
-    file = f; player.src = URL.createObjectURL(f);
-    $(".play").disabled = false; $(".make").disabled = false;
-    graph(); player.play().catch(() => {});
+    const f = [...picker.files]; picker.value = ""; if (!f.length) return;
+    files = f; $(".play").disabled = false; $(".make").disabled = false; playAt(0); paintOpts();
   });
   $(".play").addEventListener("click", () => { graph(); player.paused ? player.play().catch(() => {}) : player.pause(); });
-  $(".make").addEventListener("click", () => { if (file) $(".pick").hidden = false; });
+  $(".make").addEventListener("click", () => { if (files.length) { paintOpts(); $(".pick").hidden = false; } });
   $(".cancel").addEventListener("click", () => $(".pick").hidden = true);
-  document.querySelectorAll(".go").forEach(b => b.addEventListener("click", () => start(b.dataset.v === "1")));
+  $(".go").addEventListener("click", () => run());
 
+  // ── making the videos: one job per file per shape, one after another, each in its own fresh worker ──
   const isWav = f => /\.wav$/i.test(f.name) || /wav/i.test(f.type);
-  async function start(vertical) {
-    $(".pick").hidden = true; $(".work").hidden = false; player.pause();
-    $(".arc").style.strokeDashoffset = 276.5; $(".pct").textContent = "0%"; $(".wnote").textContent = "Getting ready…";
+  const SHAPE = { h: "horizontal", v: "vertical", s: "square" };
+  let halted = false, results = [];
+  async function run() {
+    $(".pick").hidden = true; $(".work").hidden = false; player.pause(); halted = false; results = [];
     try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {}
     try { if ("wakeLock" in navigator) wake = await navigator.wakeLock.request("screen"); } catch {}
     if (!window.VideoEncoder || !window.OffscreenCanvas) return fail("This browser can't make video here. Try Chrome on Android, or a computer.");
-    outName = file.name.replace(/\.[^.]+$/, "") + " - Make It Wave " + (vertical ? "vertical" : "horizontal") + ".mp4";
-    worker = new Worker("render.js");
-    worker.onmessage = onMsg; worker.onerror = e => fail(e.message || "Something went wrong.");
-    if (isWav(file)) worker.postMessage({ type: "render", wav: true, file, vertical, style: look });
-    else {
-      $(".wnote").textContent = "Reading the sound…";
-      try {
-        const ctx = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 44100);
-        const buf = await ctx.decodeAudioData(await file.arrayBuffer());
-        const chs = Array.from({ length: Math.min(2, buf.numberOfChannels) }, (_, i) => buf.getChannelData(i));
-        worker.postMessage({ type: "render", wav: false, channels: chs, rate: buf.sampleRate, vertical, style: look }, chs.map(c => c.buffer));
-      } catch { fail("Couldn't read this audio file. For long podcasts, use the WAV download."); }
-    }
+    const dir = await navigator.storage.getDirectory();
+    const old = []; for await (const [name] of dir.entries()) if (/^(out-|render)/.test(name)) old.push(name);   // last batch's working copies
+    for (const name of old) try { await dir.removeEntry(name); } catch {}
+    const jobs = []; files.forEach((f, fi) => shapesOf().forEach(sh => jobs.push({ f, sh, out: "out-" + fi + "-" + sh + ".mp4",
+      name: f.name.replace(/\.[^.]+$/, "") + " - Make It Wave " + SHAPE[sh] + (opt.k4 ? " 4K" : "") + ".mp4" })));
+    for (let i = 0; i < jobs.length && !halted; i++) results.push(await job(jobs[i], i, jobs.length));
+    try { wake && wake.release(); } catch {} wake = null;
+    showDone();
   }
-  function onMsg(e) {
-    const m = e.data;
-    if (m.type === "start") $(".wnote").textContent = "Making " + fmt(m.duration) + " of video…";
-    if (m.type === "progress") {
-      $(".arc").style.strokeDashoffset = 276.5 * (1 - m.done); $(".pct").textContent = Math.floor(m.done * 100) + "%";
-      $(".wnote").textContent = fmt(m.eta) + " left · " + m.speed.toFixed(1) + "× real time";
-    }
-    if (m.type === "done" || m.type === "stopped") { end(); $(".work").hidden = true; $(".done").hidden = false;
-      $(".dnote").textContent = (m.type === "stopped" ? "Stopped early. Kept what was made: " : "Your video is ready: ") + (m.size / 1048576).toFixed(0) + " MB, made in " + fmt(m.seconds) + "."; }
-    if (m.type === "error") fail(m.message);
+  let decoded = { f: null, chs: null, rate: 0 };
+  function job(j, i, n) {
+    return new Promise(async resolve => {
+      const tag = n > 1 ? (i + 1) + " of " + n + " · " : "";
+      const show = (done, txt) => { const all = (i + done) / n; $(".arc").style.strokeDashoffset = 276.5 * (1 - all); $(".pct").textContent = Math.floor(all * 100) + "%"; if (txt) $(".wnote").textContent = tag + txt; };
+      show(0, "Getting ready…");
+      let note = "";
+      worker = new Worker("render.js");
+      const finish = r => { try { worker.terminate(); } catch {} worker = null; resolve(Object.assign({ name: j.name, out: j.out, note }, r)); };
+      worker.onerror = e => finish({ error: e.message || "Something went wrong." });
+      worker.onmessage = e => { const m = e.data;
+        if (m.type === "start") { if (m.wanted4k && !m.k4) note = "4K isn't available on this phone, so this one is HD."; show(0, "Making " + fmt(m.duration) + " " + SHAPE[j.sh] + (m.k4 ? " 4K" : "") + "…"); }
+        if (m.type === "progress") show(m.done, fmt(m.eta) + " left · " + m.speed.toFixed(1) + "× real time");
+        if (m.type === "done" || m.type === "stopped") finish({ size: m.size, seconds: m.seconds, stopped: m.type === "stopped" });
+        if (m.type === "error") finish({ error: m.message }); };
+      const msg = { type: "render", shape: j.sh, k4: opt.k4, hosts: opt.hosts, mark: opt.mark, style: look, out: j.out };
+      if (isWav(j.f)) worker.postMessage(Object.assign(msg, { wav: true, file: j.f }));
+      else {
+        try {
+          if (decoded.f !== j.f) { show(0, "Reading the sound…");
+            const buf = await new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 44100).decodeAudioData(await j.f.arrayBuffer());
+            decoded = { f: j.f, rate: buf.sampleRate, chs: Array.from({ length: Math.min(2, buf.numberOfChannels) }, (_, c) => buf.getChannelData(c)) }; }
+          worker.postMessage(Object.assign(msg, { wav: false, channels: decoded.chs, rate: decoded.rate }));
+        } catch { finish({ error: "Couldn't read this audio file. For long podcasts, use the WAV download." }); }
+      }
+    });
   }
-  function end() { try { worker && worker.terminate(); } catch {} worker = null; try { wake && wake.release(); } catch {} wake = null; }
-  function fail(msg) { end(); $(".work").hidden = true; $(".done").hidden = false; $(".dnote").textContent = msg; }
+  function showDone() {
+    $(".work").hidden = true; $(".done").hidden = false;
+    const ok = results.filter(r => !r.error), box = $(".outs"); box.innerHTML = "";
+    $(".dnote").textContent = !results.length ? "Nothing was made." : ok.length === results.length ? (ok.length > 1 ? "All " + ok.length + " videos are ready." : "Your video is ready.") : ok.length + " of " + results.length + " videos made.";
+    results.forEach(r => { const row = document.createElement("div"); row.className = "out";
+      row.innerHTML = `<span class="nm"></span><span class="sz"></span>`; row.querySelector(".nm").textContent = r.name;
+      row.querySelector(".sz").textContent = r.error ? "" : (r.size / 1048576).toFixed(0) + " MB" + (r.stopped ? " (stopped early)" : "");
+      if (r.error || r.note) { const n = document.createElement("div"); n.className = "small"; n.textContent = r.error || r.note; n.style.width = "100%"; row.style.flexWrap = "wrap"; row.append(n); }
+      if (!r.error) { const b = document.createElement("button"); b.className = "key k-blue"; b.textContent = "SAVE"; b.addEventListener("click", () => saveFiles([r])); row.insertBefore(b, row.children[2] || null); }
+      box.append(row); });
+    $(".saveall").hidden = ok.length < 2;
+  }
+  function fail(msg) { try { worker && worker.terminate(); } catch {} worker = null; try { wake && wake.release(); } catch {} wake = null; results = [{ name: "Make It Wave", error: msg }]; showDone(); }
+  async function saveFiles(list) {
+    try {
+      const dir = await navigator.storage.getDirectory(), out = [];
+      for (const r of list) out.push(new File([await (await dir.getFileHandle(r.out)).getFile()], r.name, { type: "video/mp4" }));
+      if (navigator.canShare && navigator.canShare({ files: out })) { try { await navigator.share({ files: out, title: out.length > 1 ? "Make It Wave videos" : out[0].name }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
+      for (const f of out) { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 120000); await new Promise(r => setTimeout(r, 400)); }
+    } catch { $(".dnote").textContent = "That video isn't there any more. Make it again."; }
+  }
   // the screen lock lets go when the app goes to the background; take it again on return
   document.addEventListener("visibilitychange", async () => { if (!document.hidden && worker && "wakeLock" in navigator) try { wake = await navigator.wakeLock.request("screen"); } catch {} });
-  $(".halt").addEventListener("click", () => worker && worker.postMessage({ type: "stop" }));
+  $(".halt").addEventListener("click", () => { halted = true; worker && worker.postMessage({ type: "stop" }); });
   $(".again").addEventListener("click", () => { $(".done").hidden = true; });
-  $(".save").addEventListener("click", async () => {
-    try {
-      const fh = await (await navigator.storage.getDirectory()).getFileHandle("render.mp4");
-      const blob = await fh.getFile(), f = new File([blob], outName || "Make It Wave.mp4", { type: "video/mp4" });
-      if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: f.name }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
-      const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 120000);
-    } catch { $(".dnote").textContent = "No video to save yet."; }
-  });
+  $(".saveall").addEventListener("click", () => saveFiles(results.filter(r => !r.error)));
 
   // 3D keys: sink under the finger, come up on release, a short buzz like a real switch
   document.querySelectorAll(".key").forEach(k => {
@@ -236,20 +313,24 @@
   });
 
   // MADE BY OVI badge: drag anywhere, a short tap opens About
-  const badge = $(".badge"), about = $(".about"); let drag = null, moved = false;
-  const home = () => { if (moved) return; const s = $(".stage").getBoundingClientRect(), r = badge.getBoundingClientRect(); badge.style.left = (innerWidth - r.width) / 2 + "px"; badge.style.top = Math.max(8, s.top + 10) + "px"; };
+  const about = $(".about"); let drag = null, moved = false;
+  // it sits in the top-right corner, out of the way; drag it anywhere, or switch it off under BADGE
+  const home = () => { if (moved) return; const r = badge.getBoundingClientRect(); badge.style.left = (innerWidth - r.width - 12) + "px"; badge.style.top = "12px"; };
   home(); addEventListener("resize", home);
   badge.addEventListener("pointerdown", e => { const r = badge.getBoundingClientRect(); drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, x: e.clientX, y: e.clientY, m: false }; badge.setPointerCapture(e.pointerId); });
   badge.addEventListener("pointermove", e => { if (!drag) return; if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) drag.m = moved = true; if (drag.m) { badge.style.left = e.clientX - drag.dx + "px"; badge.style.top = e.clientY - drag.dy + "px"; } });
   badge.addEventListener("pointerup", () => { const tap = drag && !drag.m; drag = null; if (tap) about.hidden = false; });
   about.innerHTML = `<button class="key k-amber close" style="width:56px;aspect-ratio:1" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="#fff" stroke-width="3"/></svg></button>
     <h1>MAKE IT WAVE</h1><div class="small">Audio in, dancing waves out.</div>
-    <h2>WHAT IT IS</h2><p>A small video maker. Load any audio, a song or a NotebookLM podcast, and it makes a video of dancing waves in red, yellow and blue over an ever-changing amber-to-navy colour field, with slow rays and twinkling sparks. No words on screen, so the video is ready for your own editing.</p>
-    <h2>HOW TO USE IT</h2><ul><li><b>Red key:</b> load audio. It starts playing so you can watch the waves.</li><li><b>Three-colour key:</b> change the look: Waves, Bars (a bouncing equalizer), Ring, or MilkDrop, the Winamp classic: colourful fractal shapes that melt into a new random preset every 25 seconds. The video uses the look you see.</li><li><b>Amber key:</b> play or pause.</li><li><b>Blue key:</b> make the video: YouTube (horizontal) or Shorts (vertical).</li><li>When it's done, tap <b>SAVE</b> and send it to your gallery, Drive or YouTube.</li></ul>
+    <h2>WHAT IT IS</h2><p>A small video maker. Load any audio, a song or a NotebookLM podcast, and it makes a video for every screen, of dancing waves in red, yellow and blue over an ever-changing amber-to-navy colour field, with slow rays and twinkling sparks. No words on screen, so the video is ready for your own editing.</p>
+    <h2>HOW TO USE IT</h2><ul><li><b>Red key:</b> load audio. It starts playing so you can watch the waves.</li><li><b>Three-colour key:</b> change the look: Waves, Bars (a bouncing equalizer), Ring, or MilkDrop, the Winamp classic: colourful fractal shapes that melt into a new random preset every 25 seconds. The video uses the look you see.</li><li><b>Amber key:</b> play or pause.</li><li><b>Red key:</b> you can load several files at once; they play in order and become one video each.</li><li><b>Blue key:</b> make the videos. Pick the shapes (horizontal for YouTube and TV, vertical for Shorts and Reels, square for Instagram, or all three), HD or 4K for the big screen, and the extras below. Then MAKE.</li><li>When they're done, tap <b>SAVE</b> on each one, or <b>SAVE ALL</b>.</li></ul>
+    <h2>THE EXTRAS</h2><ul><li><b>TWO HOSTS:</b> a NotebookLM podcast has two voices. The picture leans amber when one speaks and blue when the other does, so viewers can see the conversation pass back and forth. It goes by voice pitch, so it's approximate.</li><li><b>MADE BY OVI:</b> a small signature in the bottom-right corner of the video. Switch it off for a clean picture.</li><li><b>BADGE:</b> the glowing MADE BY OVI badge in the app. Drag it anywhere, tap it for this page, or switch it off. ABOUT in the make panel still opens this page.</li></ul>
     <h2>HOW IT'S MADE</h2><p>The video isn't filmed off the screen. It's built frame by frame from the sound file, in the background, usually faster than real time, and written straight into the phone's storage. The sound doesn't need to play, the screen can do other things, and a phone call only pauses it. Long podcasts: use NotebookLM's WAV download. It's read piece by piece, so an hour never has to fit in memory.</p>
     <p class="small">If the phone closes the app completely (very low memory), the video stops there, so plug in the charger for long ones.</p>
     <div class="credit">Design by Ovi Demetrian · built with Claude<br>MilkDrop look: Butterchurn by Jordan Berg (MIT), a web version of MilkDrop by Ryan Geiss; presets by their original MilkDrop authors.</div>`;
   about.querySelector(".close").addEventListener("click", () => about.hidden = true);
+  $(".aboutlink").addEventListener("click", () => about.hidden = false);
+  st.hostsOn = opt.hosts; paintOpts();
 
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 })();
