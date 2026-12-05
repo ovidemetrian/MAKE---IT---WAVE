@@ -66,12 +66,12 @@
   }
 
   // MADE BY OVI, small, in a corner of the video (optional)
-  function mark(cx, w, h) {
+  function mark(cx, w, h, solid) {
     const u = Math.min(w, h), fs = Math.max(10, u * .019);
     cx.save(); cx.font = "800 " + fs + "px Montserrat, 'Helvetica Neue', Arial, sans-serif"; cx.textAlign = "right"; cx.textBaseline = "alphabetic";
     if ("letterSpacing" in cx) cx.letterSpacing = (fs * .28) + "px";
-    cx.fillStyle = "rgba(0,0,0,.35)"; cx.fillText("MADE BY OVI", w - u * .035 + 1, h - u * .035 + 1);
-    cx.fillStyle = "rgba(255,255,255,.62)"; cx.fillText("MADE BY OVI", w - u * .035, h - u * .035);
+    if (!solid) { cx.fillStyle = "rgba(0,0,0,.35)"; cx.fillText("MADE BY OVI", w - u * .035 + 1, h - u * .035 + 1); }
+    cx.fillStyle = solid ? "#fff" : "rgba(255,255,255,.62)"; cx.fillText("MADE BY OVI", w - u * .035, h - u * .035);
     cx.restore();
   }
 
@@ -79,58 +79,108 @@
     st.host += (st.hv - st.host) * .05;                        // the colour change takes about a second
     const H = st.hostsOn ? st.host : .5;
     const u = Math.min(w, h), drift = t * .05;
-    // 1. the field: amber left → navy right, breathing with the bass
-    const g = cx.createLinearGradient(0, 0, w, h * .3);
-    const warm = 1 + st.bass * .25;
-    g.addColorStop(0, `rgb(${Math.min(255, 235 * warm) | 0},${(120 + 30 * Math.sin(drift)) * warm | 0},${30 * warm | 0})`);
-    g.addColorStop(.42, `rgb(${120 + 40 * Math.sin(drift * 1.3) | 0},${60 + 20 * st.mid | 0},${90 + 40 * Math.cos(drift) | 0})`);
-    g.addColorStop(.72, "rgb(18,40,120)"); g.addColorStop(1, "rgb(3,7,22)");
-    cx.globalCompositeOperation = "source-over"; cx.fillStyle = g; cx.fillRect(0, 0, w, h);
-    // 2. lava-lamp blobs drifting slowly, colours ever-changing
-    cx.globalCompositeOperation = "lighter";
-    const blobs = [[255, 120, 20], [230, 40, 60], [40, 90, 255], [255, 200, 60]];
-    for (let i = 0; i < 4; i++) {
-      const a = drift * (.7 + i * .23) + i * 1.7;
-      const x = w * (.5 + .38 * Math.sin(a) * (i % 2 ? 1 : -1)), y = h * (.5 + .32 * Math.cos(a * 1.31 + i));
-      const r = u * (.38 + .1 * Math.sin(a * 2.1) + st.bass * .14);
-      const c = blobs[((i + Math.floor(t / 47)) % 4 + 4) % 4], al = .16 + st.level * .14;
-      const rg = cx.createRadialGradient(x, y, 0, x, y, r);
-      rg.addColorStop(0, `rgba(${c[0]},${c[1]},${c[2]},${al})`); rg.addColorStop(1, `rgba(${c[0]},${c[1]},${c[2]},0)`);
-      cx.fillStyle = rg; cx.fillRect(x - r, y - r, r * 2, r * 2);
-    }
-    // the speaking host lights their side: amber from the left, blue from the right
-    if (st.hostsOn) {
-      const L = Math.max(0, 1 - H * 2) * (.5 + st.level), R = Math.max(0, H * 2 - 1) * (.5 + st.level);
-      for (const [gx, c, a] of [[w * .12, AMBER, L], [w * .88, BLUE, R]]) {
-        if (a < .02) continue; const rr = Math.max(w, h) * .62, rg = cx.createRadialGradient(gx, h / 2, 0, gx, h / 2, rr);
-        rg.addColorStop(0, `rgba(${c[0]},${c[1]},${c[2]},${.45 * a})`); rg.addColorStop(1, `rgba(${c[0]},${c[1]},${c[2]},0)`);
-        cx.fillStyle = rg; cx.fillRect(0, 0, w, h);
+    const bg = st.bg || "field", ox = w / 2, oy = h / 2;
+    if (bg === "green") {
+      // GREEN SCREEN: flat broadcast chroma green, nothing else behind the dancers, so it keys out cleanly
+      cx.globalCompositeOperation = "source-over"; cx.fillStyle = "#00b140"; cx.fillRect(0, 0, w, h);
+    } else if (bg === "tricolor") {
+      // TRICOLOR: Romania's red, yellow and blue as a lava lamp, melting into each other at random
+      lava(cx, w, h, t, st);
+      cx.globalCompositeOperation = "lighter";
+      // 4. twinkling sparks
+      for (const s of SPARKS) {
+        const tw = .5 + .5 * Math.sin(t * s.v * 2 + s.p);
+        const al = tw * tw * (.35 + st.high * .6);
+        if (al < .03) continue;
+        const x = ((s.x + t * .004 * s.v) % 1) * w, y = s.y * h, r = s.s * u / 540 * (1 + st.kick * .8);
+        cx.fillStyle = `rgba(255,255,240,${al})`; cx.beginPath(); cx.arc(x, y, r, 0, TAU); cx.fill();
+      }
+      cx.globalCompositeOperation = "source-over";
+    } else {
+      // 1. the field: amber left → navy right, breathing with the bass
+      const g = cx.createLinearGradient(0, 0, w, h * .3);
+      const warm = 1 + st.bass * .25;
+      g.addColorStop(0, `rgb(${Math.min(255, 235 * warm) | 0},${(120 + 30 * Math.sin(drift)) * warm | 0},${30 * warm | 0})`);
+      g.addColorStop(.42, `rgb(${120 + 40 * Math.sin(drift * 1.3) | 0},${60 + 20 * st.mid | 0},${90 + 40 * Math.cos(drift) | 0})`);
+      g.addColorStop(.72, "rgb(18,40,120)"); g.addColorStop(1, "rgb(3,7,22)");
+      cx.globalCompositeOperation = "source-over"; cx.fillStyle = g; cx.fillRect(0, 0, w, h);
+      // 2. lava-lamp blobs drifting slowly, colours ever-changing
+      cx.globalCompositeOperation = "lighter";
+      const blobs = [[255, 120, 20], [230, 40, 60], [40, 90, 255], [255, 200, 60]];
+      for (let i = 0; i < 4; i++) {
+        const a = drift * (.7 + i * .23) + i * 1.7;
+        const x = w * (.5 + .38 * Math.sin(a) * (i % 2 ? 1 : -1)), y = h * (.5 + .32 * Math.cos(a * 1.31 + i));
+        const r = u * (.38 + .1 * Math.sin(a * 2.1) + st.bass * .14);
+        const c = blobs[((i + Math.floor(t / 47)) % 4 + 4) % 4], al = .16 + st.level * .14;
+        const rg = cx.createRadialGradient(x, y, 0, x, y, r);
+        rg.addColorStop(0, `rgba(${c[0]},${c[1]},${c[2]},${al})`); rg.addColorStop(1, `rgba(${c[0]},${c[1]},${c[2]},0)`);
+        cx.fillStyle = rg; cx.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+      // the speaking host lights their side: amber from the left, blue from the right
+      if (st.hostsOn) {
+        const L = Math.max(0, 1 - H * 2) * (.5 + st.level), R = Math.max(0, H * 2 - 1) * (.5 + st.level);
+        for (const [gx, c, a] of [[w * .12, AMBER, L], [w * .88, BLUE, R]]) {
+          if (a < .02) continue; const rr = Math.max(w, h) * .62, rg = cx.createRadialGradient(gx, h / 2, 0, gx, h / 2, rr);
+          rg.addColorStop(0, `rgba(${c[0]},${c[1]},${c[2]},${.45 * a})`); rg.addColorStop(1, `rgba(${c[0]},${c[1]},${c[2]},0)`);
+          cx.fillStyle = rg; cx.fillRect(0, 0, w, h);
+        }
+      }
+      // 3. slow rotating rays from the centre
+      const R = Math.hypot(w, h) * .6, rot = t * .04;
+      cx.fillStyle = `rgba(255,236,200,${.035 + st.high * .05})`;
+      for (let i = 0; i < 14; i++) {
+        const a = rot + i * TAU / 14, sp = .045;
+        cx.beginPath(); cx.moveTo(ox, oy); cx.lineTo(ox + Math.cos(a - sp) * R, oy + Math.sin(a - sp) * R); cx.lineTo(ox + Math.cos(a + sp) * R, oy + Math.sin(a + sp) * R); cx.closePath(); cx.fill();
+      }
+      // 4. twinkling sparks
+      for (const s of SPARKS) {
+        const tw = .5 + .5 * Math.sin(t * s.v * 2 + s.p);
+        const al = tw * tw * (.35 + st.high * .6);
+        if (al < .03) continue;
+        const x = ((s.x + t * .004 * s.v) % 1) * w, y = s.y * h, r = s.s * u / 540 * (1 + st.kick * .8);
+        cx.fillStyle = `rgba(255,255,240,${al})`; cx.beginPath(); cx.arc(x, y, r, 0, TAU); cx.fill();
       }
     }
-    // 3. slow rotating rays from the centre
-    const ox = w / 2, oy = h / 2, R = Math.hypot(w, h) * .6, rot = t * .04;
-    cx.fillStyle = `rgba(255,236,200,${.035 + st.high * .05})`;
-    for (let i = 0; i < 14; i++) {
-      const a = rot + i * TAU / 14, sp = .045;
-      cx.beginPath(); cx.moveTo(ox, oy); cx.lineTo(ox + Math.cos(a - sp) * R, oy + Math.sin(a - sp) * R); cx.lineTo(ox + Math.cos(a + sp) * R, oy + Math.sin(a + sp) * R); cx.closePath(); cx.fill();
-    }
-    // 4. twinkling sparks
-    for (const s of SPARKS) {
-      const tw = .5 + .5 * Math.sin(t * s.v * 2 + s.p);
-      const al = tw * tw * (.35 + st.high * .6);
-      if (al < .03) continue;
-      const x = ((s.x + t * .004 * s.v) % 1) * w, y = s.y * h, r = s.s * u / 540 * (1 + st.kick * .8);
-      cx.fillStyle = `rgba(255,255,240,${al})`; cx.beginPath(); cx.arc(x, y, r, 0, TAU); cx.fill();
-    }
-    st.tintH = H;
+    st.tintH = bg === "green" ? .5 : H;      // green screen keeps the pure red, yellow and blue
     if (style === "bars") bars(cx, w, h, t, st, u, oy);
     else if (style === "ring") ring(cx, w, h, t, st, u, ox, oy);
     else waves(cx, w, h, t, st, u, oy);
     cx.globalCompositeOperation = "source-over";
+    if (bg === "green") return;
     // soft vignette so the edges sit back
     const vg = cx.createRadialGradient(ox, oy, u * .35, ox, oy, Math.hypot(w, h) * .62);
     vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.45)");
     cx.fillStyle = vg; cx.fillRect(0, 0, w, h);
+  }
+
+  // The Romanian lava lamp: nine soft blobs (three red, three yellow, three blue) drifting on their own slow paths.
+  // Where one colour's blobs crowd together it glows full; at the edges it sinks to dark, so red runs from deep
+  // wine to bright flag red. Worked out on a small grid, then smoothed up to full size: soft, melting edges.
+  const TRI = [[206, 17, 38], [252, 209, 22], [18, 64, 190]], DEEP = [[60, 0, 12], [90, 60, 0], [0, 12, 60]];
+  const LB = Array.from({ length: 9 }, (_, i) => ({ c: i % 3, a: .07 + rnd(i + 31) * .09, b: .06 + rnd(i + 57) * .1, p: rnd(i + 5) * TAU, q: rnd(i + 77) * TAU, r: .2 + rnd(i + 13) * .12 }));
+  function lava(cx, w, h, t, st) {
+    const lw = Math.round(w >= h ? 192 : 192 * w / h), lh = Math.round(w >= h ? 192 * h / w : 192);
+    let L = st.lava; if (!L || L.w !== lw || L.h !== lh) {
+      const c = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(lw, lh) : Object.assign(document.createElement("canvas"), { width: lw, height: lh });
+      L = st.lava = { w: lw, h: lh, c, x: c.getContext("2d"), img: null }; L.img = L.x.createImageData(lw, lh);
+    }
+    const d = L.img.data, asp = lw / lh, pulse = 1 + st.bass * .25, B = LB.map(o => ({ c: o.c,
+      x: (.5 + .45 * Math.sin(t * o.a + o.p) * Math.cos(t * o.a * .37 + o.q)) * asp, y: .5 + .45 * Math.sin(t * o.b + o.q), rr: (o.r * pulse) ** 2 }));
+    const F = [0, 0, 0];
+    for (let y = 0, k = 0; y < lh; y++) for (let x = 0; x < lw; x++, k += 4) {
+      const px = x / lh, py = y / lh; F[0] = F[1] = F[2] = 0;
+      for (const o of B) { const dx = px - o.x, dy = py - o.y; F[o.c] += o.rr / (dx * dx + dy * dy + .002); }
+      const p0 = F[0] ** 4, p1 = F[1] ** 4, p2 = F[2] ** 4, ps = p0 + p1 + p2 + 1e-9, m = Math.max(F[0], F[1], F[2]);
+      const I = Math.min(1, Math.max(0, (m - .5) / 1.6)), e = I * I * (3 - 2 * I);
+      let r = 0, g = 0, b = 0;
+      for (let c = 0; c < 3; c++) { const wgt = (c === 0 ? p0 : c === 1 ? p1 : p2) / ps, T = TRI[c], D = DEEP[c];
+        r += wgt * (D[0] + (T[0] - D[0]) * e); g += wgt * (D[1] + (T[1] - D[1]) * e); b += wgt * (D[2] + (T[2] - D[2]) * e); }
+      const dark = .15 + .85 * Math.min(1, m / .9);
+      d[k] = r * dark; d[k + 1] = g * dark; d[k + 2] = b * dark; d[k + 3] = 255;
+    }
+    L.x.putImageData(L.img, 0, 0);
+    cx.globalCompositeOperation = "source-over"; cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = "high";
+    cx.drawImage(L.c, 0, 0, w, h);
   }
 
   // colour along red → yellow → blue, t in 0..1
@@ -148,7 +198,12 @@
         const y = oy + sh + (W[(j + k * 9) % n] * (1.6 - k * .35) * amp + Math.sin(i * .09 + ph) * u * .012 * (1 + st.mid * 2)) * env;
         i ? cx.lineTo(x, y) : cx.moveTo(x, y);
       }
+      // on the tricolour field a soft dark underlay keeps each ribbon readable over its own colour
+      if (st.bg === "tricolor") { cx.strokeStyle = "rgba(10,0,20,.38)"; cx.lineWidth = u * (.03 + st.bass * .02); cx.lineJoin = "round"; cx.stroke(); }
       // glow pass (wide, soft) then the bright core
+      if (st.bg === "green") {   // green screen: solid colour only, no see-through glow, so the key stays clean
+        cx.strokeStyle = `rgb(${c[0]},${c[1]},${c[2]})`; cx.lineWidth = u * (.009 + st.bass * .006); cx.lineJoin = "round"; cx.stroke(); continue;
+      }
       cx.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},${.18 + st.level * .15})`; cx.lineWidth = u * (.022 + st.bass * .02); cx.lineJoin = "round"; cx.stroke();
       cx.strokeStyle = `rgba(${Math.min(255, c[0] + 60)},${Math.min(255, c[1] + 60)},${Math.min(255, c[2] + 60)},.95)`; cx.lineWidth = u * .0045; cx.stroke();
     }
@@ -160,6 +215,10 @@
     for (let i = 0; i < n; i++) {
       const k = i < n / 2 ? n / 2 - 1 - i : i - n / 2;          // bass in the middle, highs to the edges
       const v = B[k], c = tint(tri(i / (n - 1)), st.tintH, .5), x = x0 + i * gap + (gap - bw) / 2, bh = Math.max(u * .006, v * H);
+      if (st.bg === "tricolor") { cx.fillStyle = "rgba(10,0,20,.4)"; cx.fillRect(x - bw * .3, oy - bh - u * .008, bw * 1.6, bh * 2 + u * .016); }
+      const gs = st.bg === "green";
+      if (gs) { cx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`; cx.fillRect(x, oy - bh, bw, bh * 2); const py = P[k] * H + u * .014;
+        cx.fillStyle = "#fff"; cx.fillRect(x, oy - py - u * .006, bw, u * .006); cx.fillRect(x, oy + py, bw, u * .006); continue; }
       cx.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},.22)`; cx.fillRect(x - bw * .35, oy - bh - u * .01, bw * 1.7, bh * 2 + u * .02);   // glow
       const g = cx.createLinearGradient(0, oy - bh, 0, oy + bh);
       g.addColorStop(0, `rgba(${Math.min(255, c[0] + 70)},${Math.min(255, c[1] + 70)},${Math.min(255, c[2] + 70)},.95)`); g.addColorStop(.5, `rgba(${c[0]},${c[1]},${c[2]},.9)`); g.addColorStop(1, `rgba(${Math.min(255, c[0] + 70)},${Math.min(255, c[1] + 70)},${Math.min(255, c[2] + 70)},.95)`);
@@ -174,18 +233,21 @@
     const B = st.bands, P = st.peaks, NB = B.length, n = NB * 2, r0 = u * (.17 + st.bass * .05), L = u * .2, rot = t * .12;
     const gl = cx.createRadialGradient(ox, oy, 0, ox, oy, r0 * 1.25);
     gl.addColorStop(0, `rgba(255,220,150,${.18 + st.kick * .25})`); gl.addColorStop(1, "rgba(255,220,150,0)");
-    cx.fillStyle = gl; cx.beginPath(); cx.arc(ox, oy, r0 * 1.25, 0, TAU); cx.fill();
+    if (st.bg !== "green") { cx.fillStyle = gl; cx.beginPath(); cx.arc(ox, oy, r0 * 1.25, 0, TAU); cx.fill(); }
     cx.lineCap = "round";
     for (let i = 0; i < n; i++) {
       const k = i < NB ? i : n - 1 - i, a = rot + i / n * TAU - Math.PI / 2, v = B[k], c = tint(tri((Math.sin(a - rot + t * .3) + 1) / 2), st.tintH, .5);
       const ca = Math.cos(a), sa = Math.sin(a), r1 = r0 + u * .012, r2 = r1 + u * .01 + v * L;
+      if (st.bg === "tricolor") { cx.strokeStyle = "rgba(10,0,20,.4)"; cx.lineWidth = u * .022; cx.beginPath(); cx.moveTo(ox + ca * r1, oy + sa * r1); cx.lineTo(ox + ca * r2, oy + sa * r2); cx.stroke(); }
+      if (st.bg === "green") { cx.strokeStyle = `rgb(${c[0]},${c[1]},${c[2]})`; cx.lineWidth = u * .011; cx.beginPath(); cx.moveTo(ox + ca * r1, oy + sa * r1); cx.lineTo(ox + ca * r2, oy + sa * r2); cx.stroke(); }
+      else {
       cx.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},.28)`; cx.lineWidth = u * .02; cx.beginPath(); cx.moveTo(ox + ca * r1, oy + sa * r1); cx.lineTo(ox + ca * r2, oy + sa * r2); cx.stroke();
-      cx.strokeStyle = `rgba(${Math.min(255, c[0] + 60)},${Math.min(255, c[1] + 60)},${Math.min(255, c[2] + 60)},.95)`; cx.lineWidth = u * .008; cx.stroke();
+      cx.strokeStyle = `rgba(${Math.min(255, c[0] + 60)},${Math.min(255, c[1] + 60)},${Math.min(255, c[2] + 60)},.95)`; cx.lineWidth = u * .008; cx.stroke(); }
       const pr = r1 + u * .02 + P[k] * L;
       cx.fillStyle = "rgba(255,255,245,.9)"; cx.beginPath(); cx.arc(ox + ca * pr, oy + sa * pr, u * .004, 0, TAU); cx.fill();
     }
     cx.lineCap = "butt";
-    cx.strokeStyle = `rgba(255,255,255,${.35 + st.level * .4})`; cx.lineWidth = u * .004; cx.beginPath(); cx.arc(ox, oy, r0, 0, TAU); cx.stroke();
+    cx.strokeStyle = st.bg === "green" ? "#fff" : `rgba(255,255,255,${.35 + st.level * .4})`; cx.lineWidth = u * .004; cx.beginPath(); cx.arc(ox, oy, r0, 0, TAU); cx.stroke();
   }
 
   // small radix-2 FFT → magnitude spectrum (used by the offline render; the live preview uses the browser's analyser)

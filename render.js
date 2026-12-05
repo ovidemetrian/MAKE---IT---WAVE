@@ -140,7 +140,7 @@ async function render(m) {
   }
   const nextPreset = blend => { const md = MD; for (let tries = 0; tries < 5; tries++) { let i = Math.floor(Math.random() * md.names.length); if (i === lastPreset) i = (i + 1) % md.names.length;
     try { viz.loadPreset(md.presets[md.names[i]], blend); lastPreset = i; return; } catch {} } };
-  const st = Scene.makeState(); st.hostsOn = m.hosts !== false; const spec = new Float32Array(WIN / 2), mono = new Float32Array(WIN);
+  const st = Scene.makeState(); st.hostsOn = m.hosts !== false; st.bg = m.bg || "field"; const spec = new Float32Array(WIN / 2), mono = new Float32Array(WIN);
   const spf = src.rate / FPS;                       // audio samples per video frame
   const BLOCK = Math.round(src.rate * 2);           // read audio 2 s at a time
   let blockStart = -1, block = null, audioSent = 0;
@@ -172,7 +172,7 @@ async function render(m) {
       Scene.feed(st, mono, Scene.spectrum(mono, spec), src.rate);
       Scene.draw(cx, W, H, f / FPS, st, m.style);
     }
-    if (m.mark) Scene.mark(cx, W, H);
+    if (m.mark) Scene.mark(cx, W, H, st.bg === "green" && !viz);
     const vf = new VideoFrame(cv, { timestamp: Math.round(f * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
     venc.encode(vf, { keyFrame: f % (FPS * 2) === 0 }); vf.close();
 
