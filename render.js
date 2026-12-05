@@ -2,7 +2,7 @@
 // It builds the video frame by frame from the audio file: faster than real time, no sound needed, and if the phone
 // is busy (a call, another app) the work simply freezes and carries on when the phone comes back. Nothing is lost.
 // The video is written straight to the phone's private app storage, so an hour never has to fit in memory.
-importScripts("mp4-muxer.js?v=6", "scene.js?v=6");
+importScripts("mp4-muxer.js?v=7", "scene.js?v=7");
 
 // MILKDROP (the Winamp classic, via Butterchurn): load it only when that look is chosen
 let MD = null;
@@ -17,7 +17,7 @@ function milkdrop() {
     get src() { return this._s; } };
   const tex = WebGL2RenderingContext.prototype.texImage2D;
   WebGL2RenderingContext.prototype.texImage2D = function (...a) { for (let i = 0; i < a.length; i++) if (a[i] instanceof self.Image) a[i] = a[i]._b; return tex.apply(this, a); };
-  importScripts("butterchurn.min.js?v=6", "butterchurnPresets.min.js?v=6");
+  importScripts("butterchurn.min.js?v=7", "butterchurnPresets.min.js?v=7");
   const bc = self.butterchurn.default || self.butterchurn, pk = self.butterchurnPresets.default || self.butterchurnPresets;
   const presets = pk.getPresets();
   return (MD = { bc, presets, names: Object.keys(presets) });
@@ -131,7 +131,7 @@ async function render(m) {
   const cv = new OffscreenCanvas(W, H), cx = cv.getContext("2d", { alpha: false });
   // MILKDROP draws on the graphics chip at 2/3 size, then fills the frame; a random preset every 25 s, blended
   let viz = null, mdc = null, lastPreset = -1;
-  const tb = new Uint8Array(WIN), tl = new Uint8Array(WIN), tr = new Uint8Array(WIN);
+  const tb = new Uint8Array(WIN), tl = new Uint8Array(WIN), tr = new Uint8Array(WIN); let env = .1;
   if (m.style === "milkdrop") {
     const md = milkdrop(), sc = Math.min(1, 1280 / Math.max(W, H)), mw = Math.round(W * sc), mh = Math.round(H * sc);
     mdc = new OffscreenCanvas(mw, mh);
@@ -162,8 +162,11 @@ async function render(m) {
     }
     if (viz) {
       if (f % (FPS * 25) === 0) nextPreset(f ? 2.7 : 0);
+      // auto-gain: quiet audio (a podcast) is lifted to the level MilkDrop expects, so it shakes as hard as music
+      let pk = 0; for (let i = 0; i < WIN; i++) { const k = s0 + i - blockStart, v = Math.abs(block[0][k] || 0); if (v > pk) pk = v; }
+      env = Math.max(pk, env * .995); const g = Math.min(8, .75 / Math.max(env, .03));
       for (let i = 0; i < WIN; i++) {
-        const k = s0 + i - blockStart, L = block[0][k] || 0, R = (block[1] || block[0])[k] || 0;
+        const k = s0 + i - blockStart, L = (block[0][k] || 0) * g, R = ((block[1] || block[0])[k] || 0) * g;
         tb[i] = Math.max(0, Math.min(255, (L + R) * 64 + 128)); tl[i] = Math.max(0, Math.min(255, L * 128 + 128)); tr[i] = Math.max(0, Math.min(255, R * 128 + 128));
       }
       viz.render({ audioLevels: { timeByteArray: tb, timeByteArrayL: tl, timeByteArrayR: tr }, elapsedTime: 1 / FPS });
