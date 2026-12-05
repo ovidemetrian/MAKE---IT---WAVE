@@ -59,6 +59,7 @@
   .badge[hidden] { display: none; }
   .bw { display: inline-block; overflow: hidden; vertical-align: top; white-space: nowrap; }
   .bt { display: inline-block; will-change: transform; }
+  .palm { letter-spacing: 0; font-size: 1.25em; line-height: 0; vertical-align: -.08em; }
   /* tap the picture: the keys step aside for a clean screen; tap again and they come back */
   .keys, .lookname { transition: opacity .35s, transform .35s; }
   body.clean .keys { opacity: 0; transform: translateY(2vmin); pointer-events: none; }
@@ -139,12 +140,12 @@
   </div></div>
 </div>
 
-<button class="badge" aria-label="Made by Ovi"><span class="bw"><span class="bt"><span class="b1">MADE BY&nbsp;</span><span class="b2">OVI</span><span class="b3">&nbsp;STYLE</span></span></span></button>
+<button class="badge" aria-label="Made by Ovi"><span class="bw"><span class="bt"><span class="b1">MADE BY&nbsp;</span><span class="b2">OVI</span><span class="b3">&nbsp;STYLE <span class="palm">🫴</span></span></span></span></button>
 <div class="about" hidden></div>
 <input type="file" class="picker" accept="audio/*,.wav,.mp3,.m4a,.aac,.flac,.ogg" multiple hidden>
 <audio class="player" preload="auto"></audio>
 
-<script src="scene.js?v=8"></script>
+<script src="scene.js?v=9"></script>
 <script>
 (() => {
   const $ = s => document.querySelector(s);
@@ -201,7 +202,7 @@
     if (!viz && !mdLoading) {
       mdLoading = true;
       try {
-        await loadScript("butterchurn.min.js?v=8"); await loadScript("butterchurnPresets.min.js?v=8");
+        await loadScript("butterchurn.min.js?v=9"); await loadScript("butterchurnPresets.min.js?v=9");
         const bc = window.butterchurn.default || window.butterchurn, pk = window.butterchurnPresets.default || window.butterchurnPresets;
         mdPresets = pk.getPresets(); mdNames = Object.keys(mdPresets);
         if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
@@ -280,7 +281,7 @@
       const show = (done, txt) => { const all = (i + done) / n; $(".arc").style.strokeDashoffset = 276.5 * (1 - all); $(".pct").textContent = Math.floor(all * 100) + "%"; if (txt) $(".wnote").textContent = tag + txt; };
       show(0, "Getting ready…");
       let note = "";
-      worker = new Worker("render.js?v=8");
+      worker = new Worker("render.js?v=9");
       const finish = r => { try { worker.terminate(); } catch {} worker = null; resolve(Object.assign({ name: j.name, out: j.out, note }, r)); };
       worker.onerror = e => finish({ error: e.message || "Something went wrong." });
       worker.onmessage = e => { const m = e.data;
@@ -342,10 +343,10 @@
   badge.addEventListener("pointermove", e => { if (!drag) return; if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) drag.m = moved = true; if (drag.m) { badge.style.left = e.clientX - drag.dx + "px"; badge.style.top = e.clientY - drag.dy + "px"; } });
   badge.addEventListener("pointerup", () => { const tap = drag && !drag.m; drag = null; if (tap) about.hidden = false; });
   about.innerHTML = `<button class="key k-amber close" style="width:56px;aspect-ratio:1" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="#fff" stroke-width="3"/></svg></button>
-    <h1>MAKE IT WAVE</h1><div class="small">version 8</div><div class="small">Audio in, dancing waves out.</div>
+    <h1>MAKE IT WAVE</h1><div class="small">version 9</div><div class="small">Audio in, dancing waves out.</div>
     <h2>WHAT IT IS</h2><p>A small video maker. Load any audio, a song or a NotebookLM podcast, and it makes a video for every screen, of dancing waves in red, yellow and blue over an ever-changing amber-to-navy colour field, with slow rays and twinkling sparks. No words on screen, so the video is ready for your own editing.</p>
     <h2>HOW TO USE IT</h2><ul><li><b>Red key:</b> load audio. It starts playing so you can watch the waves.</li><li><b>Three-colour key:</b> change the look: Waves, Bars (a bouncing equalizer), Ring, or MilkDrop, the Winamp classic: colourful fractal shapes that melt into a new random preset every 25 seconds. The video uses the look you see.</li><li><b>Amber key:</b> play or pause.</li><li><b>Red key:</b> you can load several files at once; they play in order and become one video each.</li><li><b>Blue key:</b> make the videos. Pick the shapes (horizontal for YouTube and TV, vertical for Shorts and Reels, square for Instagram, or all three), HD or 4K for the big screen, and the extras below. Then MAKE.</li><li>When they're done, tap <b>SAVE</b> on each one, or <b>SAVE ALL</b>.</li></ul>
-    <h2>THE EXTRAS</h2><ul><li><b>TWO HOSTS:</b> a NotebookLM podcast has two voices. The picture leans amber when one speaks and blue when the other does, so viewers can see the conversation pass back and forth. It goes by voice pitch, so it's approximate.</li><li><b>BACKGROUND:</b> the warm-to-cool <b>colour field</b>; the <b>TRICOLOR</b>, Romania's red, yellow and blue as a lava lamp, melting into each other at random; or <b>GREEN SCREEN</b>, flat chroma green with nothing but the dancers on it, to key out and lay over your own video in any editor. The background also changes the live preview.</li><li><b>MADE BY OVI:</b> a small signature in the bottom-right corner of the video. Switch it off for a clean picture.</li><li><b>Clean screen:</b> tap anywhere on the picture to hide the keys; tap again to bring them back.</li><li><b>BADGE:</b> the glowing badge in the app, reading MADE BY OVI, then sliding over to OVI STYLE and back. Drag it anywhere, tap it for this page, or switch it off. ABOUT in the make panel still opens this page.</li></ul>
+    <h2>THE EXTRAS</h2><ul><li><b>TWO HOSTS:</b> a NotebookLM podcast has two voices. The picture leans amber when one speaks and blue when the other does, so viewers can see the conversation pass back and forth. It goes by voice pitch, so it's approximate.</li><li><b>BACKGROUND:</b> the warm-to-cool <b>colour field</b>; the <b>TRICOLOR</b>, Romania's red, yellow and blue as a lava lamp, melting into each other at random; or <b>GREEN SCREEN</b>, flat chroma green with nothing but the dancers on it, to key out and lay over your own video in any editor. The background also changes the live preview.</li><li><b>MADE BY OVI:</b> a small signature in the bottom-right corner of the video. Switch it off for a clean picture.</li><li><b>Clean screen:</b> tap anywhere on the picture to hide the keys; tap again to bring them back.</li><li><b>BADGE:</b> the glowing badge in the app, reading MADE BY OVI, then sliding over to OVI STYLE 🫴 and back. Drag it anywhere, tap it for this page, or switch it off. ABOUT in the make panel still opens this page.</li></ul>
     <h2>HOW IT'S MADE</h2><p>The video isn't filmed off the screen. It's built frame by frame from the sound file, in the background, usually faster than real time, and written straight into the phone's storage. The sound doesn't need to play, the screen can do other things, and a phone call only pauses it. Long podcasts: use NotebookLM's WAV download. It's read piece by piece, so an hour never has to fit in memory.</p>
     <p class="small">If the phone closes the app completely (very low memory), the video stops there, so plug in the charger for long ones.</p>
     <div class="credit">Design by Ovi Demetrian · built with Claude<br>MilkDrop look: Butterchurn by Jordan Berg (MIT), a web version of MilkDrop by Ryan Geiss; presets by their original MilkDrop authors.</div>`;
@@ -362,16 +363,19 @@
 
   // the badge reads MADE BY OVI, slides left to OVI STYLE, holds, slides back, and so on
   function badgeShow() {
-    const bw = badge.querySelector(".bw"), bt = badge.querySelector(".bt"), b1 = badge.querySelector(".b1"), b2 = badge.querySelector(".b2");
-    const w1 = b1.getBoundingClientRect().width, w2 = b2.getBoundingClientRect().width;
+    const bw = badge.querySelector(".bw"), bt = badge.querySelector(".bt"), b1 = badge.querySelector(".b1"), b2 = badge.querySelector(".b2"), b3 = badge.querySelector(".b3");
+    const w1 = b1.getBoundingClientRect().width, w2 = b2.getBoundingClientRect().width, w3 = b3.getBoundingClientRect().width;
     if (!w1) return;
-    bw.style.width = Math.ceil(w1 + w2) + "px";
-    if (bt.getAnimations) bt.getAnimations().forEach(a => a.cancel());
+    bw.style.width = Math.ceil(Math.max(w1 + w2, w2 + w3)) + "px";
+    [bt, b1, b3].forEach(el => el.getAnimations && el.getAnimations().forEach(a => a.cancel()));
+    const T = { duration: 9000, iterations: Infinity }, ease = "cubic-bezier(.6,0,.3,1)";
     bt.animate([
-      { transform: "translateX(0)", offset: 0 }, { transform: "translateX(0)", offset: .3, easing: "cubic-bezier(.6,0,.3,1)" },
-      { transform: `translateX(${-w1}px)`, offset: .45 }, { transform: `translateX(${-w1}px)`, offset: .8, easing: "cubic-bezier(.6,0,.3,1)" },
-      { transform: "translateX(0)", offset: .95 }, { transform: "translateX(0)", offset: 1 }
-    ], { duration: 9000, iterations: Infinity });
+      { transform: "translateX(0)", offset: 0 }, { transform: "translateX(0)", offset: .3, easing: ease },
+      { transform: `translateX(${-w1}px)`, offset: .45 }, { transform: `translateX(${-w1}px)`, offset: .8, easing: ease },
+      { transform: "translateX(0)", offset: .95 }, { transform: "translateX(0)", offset: 1 }], T);
+    // MADE BY fades as it leaves, STYLE 🫴 fades in as it arrives, so the two never show at once
+    b1.animate([{ opacity: 1, offset: 0 }, { opacity: 1, offset: .3 }, { opacity: 0, offset: .42 }, { opacity: 0, offset: .83 }, { opacity: 1, offset: .95 }, { opacity: 1, offset: 1 }], T);
+    b3.animate([{ opacity: 0, offset: 0 }, { opacity: 0, offset: .33 }, { opacity: 1, offset: .45 }, { opacity: 1, offset: .8 }, { opacity: 0, offset: .92 }, { opacity: 0, offset: 1 }], T);
     home();
   }
   badgeShow(); if (document.fonts) document.fonts.ready.then(badgeShow);
