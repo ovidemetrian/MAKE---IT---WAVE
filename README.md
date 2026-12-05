@@ -1,0 +1,18 @@
+# Make It Wave
+
+**Audio in, dancing waves out.** Load any audio (a song, a NotebookLM podcast) and get a video of red, yellow and blue waves dancing over an ever-changing amber-to-navy colour field, with slow rays and twinkling sparks. No words on screen, so the video is ready for your own editing.
+
+Live: https://ovidemetrian.github.io/MAKE---IT---WAVE/ · installable from the phone's home screen (PWA).
+
+## How it works
+- **Looks:** Waves, Bars (bouncing equalizer), Ring, and **MilkDrop**, the Winamp classic, with a random preset every 25 seconds.
+- **Red key:** load audio · **Amber key:** play / pause · **Blue key:** make the video, horizontal (YouTube) or vertical.
+- The video is **built frame by frame from the sound file**, in a background worker. It is not filmed off the screen, so the sound doesn't need to play, and a phone call or another app only pauses it.
+- It is written straight into the phone's private app storage (OPFS), so a one-hour podcast never has to fit in memory. NotebookLM's WAV download is read piece by piece.
+- H.264 + AAC MP4 where the phone supports it (VP9 / Opus as fallback). About 1.2 GB for an hour.
+
+## Files
+`index.html` (player and controls) · `scene.js` (the picture) · `render.js` (the video engine) · `mp4-muxer.js` (MP4 writer, MIT, by Vanilagy) · `butterchurn.min.js` + `butterchurnPresets.min.js` (the MilkDrop look: Butterchurn by Jordan Berg, MIT, a web version of Ryan Geiss's MilkDrop; presets by their original authors) · `sw.js` · `manifest.webmanifest` · icons.
+
+---
+**MADE BY OVI** · Design by Ovi Demetrian · built with Claude

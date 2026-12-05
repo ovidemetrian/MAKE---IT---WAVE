@@ -1,0 +1,164 @@
+// Make It Wave — the picture. One drawing for the live preview and for the video, so what you see is what you get.
+// No words on screen: a warm-to-cool lava-lamp field, slow rays, twinkling sparks, and dancing waves in red, yellow and blue.
+(function (root) {
+  const TAU = Math.PI * 2;
+  // palette: amber glow on the left, navy going to almost-black on the right (Ovi's "two hands meeting at a spark")
+  const WAVES = [[255, 45, 61], [255, 210, 63], [58, 123, 255]];
+  const rnd = s => { const x = Math.sin(s * 127.1) * 43758.5453; return x - Math.floor(x); };
+  const SPARKS = Array.from({ length: 70 }, (_, i) => ({ x: rnd(i + 1), y: rnd(i + 99), p: rnd(i + 7) * TAU, s: .6 + rnd(i + 3) * 1.6, v: .3 + rnd(i + 11) * 1.4 }));
+
+  // smoothed audio state lives here so preview and render move the same way
+  function makeState() { return { bass: 0, mid: 0, high: 0, level: 0, kick: 0, wave: new Float32Array(160), bands: new Float32Array(40), peaks: new Float32Array(40), pv: new Float32Array(40) }; }
+
+  // feed one frame of audio: mono samples (any length ≥ 512) and a magnitude spectrum (bins 0..n)
+  function feed(st, samples, spec) {
+    let b = 0, m = 0, h = 0; const n = spec.length;
+    const e1 = Math.max(2, n * .02 | 0), e2 = Math.max(e1 + 1, n * .18 | 0);
+    for (let i = 1; i < n; i++) { const v = spec[i]; if (i < e1) b += v; else if (i < e2) m += v; else h += v; }
+    b /= e1; m /= (e2 - e1); h /= (n - e2);
+    let rms = 0; for (let i = 0; i < samples.length; i++) rms += samples[i] * samples[i]; rms = Math.sqrt(rms / samples.length);
+    const ease = (a, v, up, dn) => a + (v - a) * (v > a ? up : dn);
+    const nb = Math.min(1, b * 6), nm = Math.min(1, m * 14), nh = Math.min(1, h * 40), nl = Math.min(1, rms * 4.5);
+    st.kick = Math.max(st.kick * .86, nb - st.bass > .08 ? 1 : 0);
+    st.bass = ease(st.bass, nb, .5, .08); st.mid = ease(st.mid, nm, .45, .1); st.high = ease(st.high, nh, .5, .12); st.level = ease(st.level, nl, .5, .08);
+    // 40 log-spaced bands for the bars and the ring; peaks rise instantly and fall with gravity (the bounce)
+    const B = st.bands, NB = B.length, lo = 2, hi = Math.min(n - 1, n * .7 | 0);
+    for (let k = 0; k < NB; k++) {
+      const a = Math.floor(lo * Math.pow(hi / lo, k / NB)), z = Math.max(a + 1, Math.floor(lo * Math.pow(hi / lo, (k + 1) / NB)));
+      let v = 0; for (let i = a; i < z; i++) v = Math.max(v, spec[i]);
+      v = Math.min(1, Math.pow(v * (1.1 + k * .22), .6) * .9);
+      B[k] = v > B[k] ? B[k] + (v - B[k]) * .6 : B[k] * .86;
+      if (B[k] >= st.peaks[k]) { st.peaks[k] = B[k]; st.pv[k] = 0; } else { st.pv[k] += .0022; st.peaks[k] = Math.max(0, st.peaks[k] - st.pv[k]); }
+    }
+    // waveform: 160 points across, smoothed so the line dances instead of buzzing
+    const W = st.wave, step = samples.length / W.length;
+    const raw = st.raw || (st.raw = new Float32Array(W.length));
+    for (let i = 0; i < W.length; i++) { let a = 0; const s0 = i * step | 0; for (let k = 0; k < step; k++) a += samples[s0 + k] || 0; raw[i] = a / step; }
+    for (let i = 0; i < W.length; i++) { const v = (raw[Math.max(0, i - 2)] + 2 * raw[Math.max(0, i - 1)] + 3 * raw[i] + 2 * raw[Math.min(W.length - 1, i + 1)] + raw[Math.min(W.length - 1, i + 2)]) / 9; W[i] = W[i] * .5 + v * 1.4 * .5; }
+  }
+
+  function draw(cx, w, h, t, st, style) {
+    const u = Math.min(w, h), drift = t * .05;
+    // 1. the field: amber left → navy right, breathing with the bass
+    const g = cx.createLinearGradient(0, 0, w, h * .3);
+    const warm = 1 + st.bass * .25;
+    g.addColorStop(0, `rgb(${Math.min(255, 235 * warm) | 0},${(120 + 30 * Math.sin(drift)) * warm | 0},${30 * warm | 0})`);
+    g.addColorStop(.42, `rgb(${120 + 40 * Math.sin(drift * 1.3) | 0},${60 + 20 * st.mid | 0},${90 + 40 * Math.cos(drift) | 0})`);
+    g.addColorStop(.72, "rgb(18,40,120)"); g.addColorStop(1, "rgb(3,7,22)");
+    cx.globalCompositeOperation = "source-over"; cx.fillStyle = g; cx.fillRect(0, 0, w, h);
+    // 2. lava-lamp blobs drifting slowly, colours ever-changing
+    cx.globalCompositeOperation = "lighter";
+    const blobs = [[255, 120, 20], [230, 40, 60], [40, 90, 255], [255, 200, 60]];
+    for (let i = 0; i < 4; i++) {
+      const a = drift * (.7 + i * .23) + i * 1.7;
+      const x = w * (.5 + .38 * Math.sin(a) * (i % 2 ? 1 : -1)), y = h * (.5 + .32 * Math.cos(a * 1.31 + i));
+      const r = u * (.38 + .1 * Math.sin(a * 2.1) + st.bass * .14);
+      const c = blobs[((i + Math.floor(t / 47)) % 4 + 4) % 4], al = .16 + st.level * .14;
+      const rg = cx.createRadialGradient(x, y, 0, x, y, r);
+      rg.addColorStop(0, `rgba(${c[0]},${c[1]},${c[2]},${al})`); rg.addColorStop(1, `rgba(${c[0]},${c[1]},${c[2]},0)`);
+      cx.fillStyle = rg; cx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    // 3. slow rotating rays from the centre
+    const ox = w / 2, oy = h / 2, R = Math.hypot(w, h) * .6, rot = t * .04;
+    cx.fillStyle = `rgba(255,236,200,${.035 + st.high * .05})`;
+    for (let i = 0; i < 14; i++) {
+      const a = rot + i * TAU / 14, sp = .045;
+      cx.beginPath(); cx.moveTo(ox, oy); cx.lineTo(ox + Math.cos(a - sp) * R, oy + Math.sin(a - sp) * R); cx.lineTo(ox + Math.cos(a + sp) * R, oy + Math.sin(a + sp) * R); cx.closePath(); cx.fill();
+    }
+    // 4. twinkling sparks
+    for (const s of SPARKS) {
+      const tw = .5 + .5 * Math.sin(t * s.v * 2 + s.p);
+      const al = tw * tw * (.35 + st.high * .6);
+      if (al < .03) continue;
+      const x = ((s.x + t * .004 * s.v) % 1) * w, y = s.y * h, r = s.s * u / 540 * (1 + st.kick * .8);
+      cx.fillStyle = `rgba(255,255,240,${al})`; cx.beginPath(); cx.arc(x, y, r, 0, TAU); cx.fill();
+    }
+    if (style === "bars") bars(cx, w, h, t, st, u, oy);
+    else if (style === "ring") ring(cx, w, h, t, st, u, ox, oy);
+    else waves(cx, w, h, t, st, u, oy);
+    cx.globalCompositeOperation = "source-over";
+    // soft vignette so the edges sit back
+    const vg = cx.createRadialGradient(ox, oy, u * .35, ox, oy, Math.hypot(w, h) * .62);
+    vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.45)");
+    cx.fillStyle = vg; cx.fillRect(0, 0, w, h);
+  }
+
+  // colour along red → yellow → blue, t in 0..1
+  function tri(t) { const A = WAVES; t = Math.max(0, Math.min(1, t)) * 2; const i = Math.min(1, t | 0), f = t - i, a = A[i], b = A[i + 1]; return [a[0] + (b[0] - a[0]) * f | 0, a[1] + (b[1] - a[1]) * f | 0, a[2] + (b[2] - a[2]) * f | 0]; }
+
+  // WAVES: three ribbons edge to edge through the middle, red · yellow · blue
+  function waves(cx, w, h, t, st, u, oy) {
+    const W = st.wave, n = W.length, amp = h * (.16 + st.level * .4);
+    for (let k = 0; k < 3; k++) {
+      const c = WAVES[k], ph = t * (1.2 + k * .5) + k * 2.1, sh = (k - 1) * u * .018;
+      cx.beginPath();
+      for (let i = 0; i <= n; i++) {
+        const x = i / n * w, j = Math.min(n - 1, i);
+        const env = Math.sin(Math.PI * i / n);                       // ends rest on the centre line
+        const y = oy + sh + (W[(j + k * 9) % n] * (1.6 - k * .35) * amp + Math.sin(i * .09 + ph) * u * .012 * (1 + st.mid * 2)) * env;
+        i ? cx.lineTo(x, y) : cx.moveTo(x, y);
+      }
+      // glow pass (wide, soft) then the bright core
+      cx.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},${.18 + st.level * .15})`; cx.lineWidth = u * (.022 + st.bass * .02); cx.lineJoin = "round"; cx.stroke();
+      cx.strokeStyle = `rgba(${Math.min(255, c[0] + 60)},${Math.min(255, c[1] + 60)},${Math.min(255, c[2] + 60)},.95)`; cx.lineWidth = u * .0045; cx.stroke();
+    }
+  }
+
+  // BARS: a bouncing equalizer, mirrored up and down from the centre line, with falling peak caps
+  function bars(cx, w, h, t, st, u, oy) {
+    const B = st.bands, P = st.peaks, n = B.length * 2, gap = w * .9 / n, bw = gap * .62, x0 = w * .05, H = Math.min(h * .36, u * .42);
+    for (let i = 0; i < n; i++) {
+      const k = i < n / 2 ? n / 2 - 1 - i : i - n / 2;          // bass in the middle, highs to the edges
+      const v = B[k], c = tri(i / (n - 1)), x = x0 + i * gap + (gap - bw) / 2, bh = Math.max(u * .006, v * H);
+      cx.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},.22)`; cx.fillRect(x - bw * .35, oy - bh - u * .01, bw * 1.7, bh * 2 + u * .02);   // glow
+      const g = cx.createLinearGradient(0, oy - bh, 0, oy + bh);
+      g.addColorStop(0, `rgba(${Math.min(255, c[0] + 70)},${Math.min(255, c[1] + 70)},${Math.min(255, c[2] + 70)},.95)`); g.addColorStop(.5, `rgba(${c[0]},${c[1]},${c[2]},.9)`); g.addColorStop(1, `rgba(${Math.min(255, c[0] + 70)},${Math.min(255, c[1] + 70)},${Math.min(255, c[2] + 70)},.95)`);
+      cx.fillStyle = g; cx.fillRect(x, oy - bh, bw, bh * 2);
+      const py = P[k] * H + u * .014;                              // the bouncing caps
+      cx.fillStyle = "rgba(255,255,245,.92)"; cx.fillRect(x, oy - py - u * .006, bw, u * .006); cx.fillRect(x, oy + py, bw, u * .006);
+    }
+  }
+
+  // RING: a circle of bars that pulses with the bass and slowly turns
+  function ring(cx, w, h, t, st, u, ox, oy) {
+    const B = st.bands, P = st.peaks, NB = B.length, n = NB * 2, r0 = u * (.17 + st.bass * .05), L = u * .2, rot = t * .12;
+    const gl = cx.createRadialGradient(ox, oy, 0, ox, oy, r0 * 1.25);
+    gl.addColorStop(0, `rgba(255,220,150,${.18 + st.kick * .25})`); gl.addColorStop(1, "rgba(255,220,150,0)");
+    cx.fillStyle = gl; cx.beginPath(); cx.arc(ox, oy, r0 * 1.25, 0, TAU); cx.fill();
+    cx.lineCap = "round";
+    for (let i = 0; i < n; i++) {
+      const k = i < NB ? i : n - 1 - i, a = rot + i / n * TAU - Math.PI / 2, v = B[k], c = tri((Math.sin(a - rot + t * .3) + 1) / 2);
+      const ca = Math.cos(a), sa = Math.sin(a), r1 = r0 + u * .012, r2 = r1 + u * .01 + v * L;
+      cx.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},.28)`; cx.lineWidth = u * .02; cx.beginPath(); cx.moveTo(ox + ca * r1, oy + sa * r1); cx.lineTo(ox + ca * r2, oy + sa * r2); cx.stroke();
+      cx.strokeStyle = `rgba(${Math.min(255, c[0] + 60)},${Math.min(255, c[1] + 60)},${Math.min(255, c[2] + 60)},.95)`; cx.lineWidth = u * .008; cx.stroke();
+      const pr = r1 + u * .02 + P[k] * L;
+      cx.fillStyle = "rgba(255,255,245,.9)"; cx.beginPath(); cx.arc(ox + ca * pr, oy + sa * pr, u * .004, 0, TAU); cx.fill();
+    }
+    cx.lineCap = "butt";
+    cx.strokeStyle = `rgba(255,255,255,${.35 + st.level * .4})`; cx.lineWidth = u * .004; cx.beginPath(); cx.arc(ox, oy, r0, 0, TAU); cx.stroke();
+  }
+
+  // small radix-2 FFT → magnitude spectrum (used by the offline render; the live preview uses the browser's analyser)
+  function spectrum(x, out) {
+    const N = x.length, re = new Float32Array(N), im = new Float32Array(N);
+    for (let i = 0, j = 0; i < N; i++) {
+      re[j] = x[i] * (.5 - .5 * Math.cos(TAU * i / (N - 1)));
+      let bit = N >> 1; while (j & bit) { j ^= bit; bit >>= 1; } j |= bit;
+    }
+    for (let len = 2; len <= N; len <<= 1) {
+      const ang = -TAU / len, wr = Math.cos(ang), wi = Math.sin(ang);
+      for (let i = 0; i < N; i += len) {
+        let cr = 1, ci = 0;
+        for (let k = 0; k < len / 2; k++) {
+          const a = i + k, b = a + len / 2, tr = re[b] * cr - im[b] * ci, ti = re[b] * ci + im[b] * cr;
+          re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+          const ncr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = ncr;
+        }
+      }
+    }
+    for (let i = 0; i < out.length; i++) out[i] = Math.hypot(re[i], im[i]) / (N / 4);
+    return out;
+  }
+
+  root.Scene = { makeState, feed, draw, spectrum };
+})(typeof self !== "undefined" ? self : window);
