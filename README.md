@@ -21,3 +21,6 @@ Live: https://ovidemetrian.github.io/MAKE---IT---WAVE/ · installable from the p
 
 ---
 **MADE BY OVI** · Design by Ovi Demetrian · built with Claude
+
+## License
+© 2026 Ovidiu Demetrian (Ovi) / Media Content Delivery LLC. All rights reserved. See [LICENSE](LICENSE). No reuse, redistribution or AI training without written permission. Third-party files listed in LICENSE keep their own licenses.
