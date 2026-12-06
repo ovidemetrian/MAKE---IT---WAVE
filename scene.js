@@ -186,26 +186,40 @@
   // colour along red → yellow → blue, t in 0..1
   function tri(t) { const A = WAVES; t = Math.max(0, Math.min(1, t)) * 2; const i = Math.min(1, t | 0), f = t - i, a = A[i], b = A[i + 1]; return [a[0] + (b[0] - a[0]) * f | 0, a[1] + (b[1] - a[1]) * f | 0, a[2] + (b[2] - a[2]) * f | 0]; }
 
-  // WAVES: three ribbons edge to edge through the middle, red · yellow · blue
+  // WAVES: six ribbons edge to edge through the middle, a full rainbow led by red · yellow · blue;
+  // each ribbon's colour flows into its neighbour's along its length, and the flow drifts with time
+  const RAINBOW = [[255, 45, 61], [255, 130, 30], [255, 210, 63], [60, 220, 120], [58, 123, 255], [170, 80, 255]];
   function waves(cx, w, h, t, st, u, oy) {
-    const W = st.wave, n = W.length, amp = h * (.16 + st.level * .4);
-    for (let k = 0; k < 3; k++) {
-      const c = tint(WAVES[k], st.tintH, .7), ph = t * (1.2 + k * .5) + k * 2.1, sh = (k - 1) * u * .018;
+    const W = st.wave, n = W.length, amp = h * (.24 + st.level * .5), green = st.bg === "green";
+    const set = green ? [0, 2, 4] : [0, 1, 2, 3, 4, 5];   // green screen: no green ribbon, or the key would cut it out
+    const m = set.length;
+    for (let r = 0; r < m; r++) {
+      const k = set[r], c = tint(RAINBOW[k], st.tintH, .35), c2 = tint(RAINBOW[(k + 1) % 6], st.tintH, .35);
+      const ph = t * (1.2 + r * .35) + r * 1.4, sh = (r - (m - 1) / 2) * u * .014;
       cx.beginPath();
       for (let i = 0; i <= n; i++) {
         const x = i / n * w, j = Math.min(n - 1, i);
         const env = Math.sin(Math.PI * i / n);                       // ends rest on the centre line
-        const y = oy + sh + (W[(j + k * 9) % n] * (1.6 - k * .35) * amp + Math.sin(i * .09 + ph) * u * .012 * (1 + st.mid * 2)) * env;
+        const y = oy + sh + (W[(j + r * 7) % n] * (1.6 - r * .18) * amp + Math.sin(i * .09 + ph) * u * .02 * (1 + st.mid * 2)) * env;
         i ? cx.lineTo(x, y) : cx.moveTo(x, y);
       }
+      cx.lineJoin = "round"; cx.lineCap = "round";
       // on the tricolour field a soft dark underlay keeps each ribbon readable over its own colour
-      if (st.bg === "tricolor") { cx.strokeStyle = "rgba(10,0,20,.38)"; cx.lineWidth = u * (.03 + st.bass * .02); cx.lineJoin = "round"; cx.stroke(); }
-      // glow pass (wide, soft) then the bright core
-      if (st.bg === "green") {   // green screen: solid colour only, no see-through glow, so the key stays clean
-        cx.strokeStyle = `rgb(${c[0]},${c[1]},${c[2]})`; cx.lineWidth = u * (.009 + st.bass * .006); cx.lineJoin = "round"; cx.stroke(); continue;
+      if (st.bg === "tricolor") { cx.strokeStyle = "rgba(10,0,20,.38)"; cx.lineWidth = u * (.045 + st.bass * .03); cx.stroke(); }
+      if (green) {   // green screen: solid colour only, no see-through glow, so the key stays clean
+        cx.strokeStyle = `rgb(${c[0]},${c[1]},${c[2]})`; cx.lineWidth = u * (.016 + st.bass * .01); cx.stroke(); continue;
       }
-      cx.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},${.18 + st.level * .15})`; cx.lineWidth = u * (.022 + st.bass * .02); cx.lineJoin = "round"; cx.stroke();
-      cx.strokeStyle = `rgba(${Math.min(255, c[0] + 60)},${Math.min(255, c[1] + 60)},${Math.min(255, c[2] + 60)},.95)`; cx.lineWidth = u * .0045; cx.stroke();
+      const g = (a, lift) => { const gr = cx.createLinearGradient(0, 0, w, 0), d = (t * .07 + r * .17) % 1;
+        for (let q = 0; q <= 4; q++) { const f = (q / 4 + d) % 1, b = f < .5 ? f * 2 : 2 - f * 2,
+          col = [c[0] + (c2[0] - c[0]) * b, c[1] + (c2[1] - c[1]) * b, c[2] + (c2[2] - c[2]) * b].map(v => Math.min(255, v + lift) | 0);
+          gr.addColorStop(q / 4, `rgba(${col[0]},${col[1]},${col[2]},${a})`); }
+        return gr; };
+      // glow pass (wide, soft) then the bright core
+      const mode = cx.globalCompositeOperation;
+      cx.globalCompositeOperation = "lighter"; cx.strokeStyle = g(.3 + st.level * .2, 0); cx.lineWidth = u * (.036 + st.bass * .03); cx.stroke();
+      cx.globalCompositeOperation = "source-over";   // the core is painted, not added, so its colour stays true instead of burning to white
+      cx.strokeStyle = g(1, 12); cx.lineWidth = u * (.008 + st.bass * .004); cx.stroke();
+      cx.globalCompositeOperation = mode;
     }
   }
 
