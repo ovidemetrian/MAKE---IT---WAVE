@@ -2,7 +2,7 @@
 // It builds the video frame by frame from the audio file: faster than real time, no sound needed, and if the phone
 // is busy (a call, another app) the work simply freezes and carries on when the phone comes back. Nothing is lost.
 // The video is written straight to the phone's private app storage, so an hour never has to fit in memory.
-importScripts("mp4-muxer.js?v=12", "scene.js?v=12");
+importScripts("mp4-muxer.js?v=13", "scene.js?v=13");
 
 // MILKDROP (the Winamp classic, via Butterchurn): load it only when that look is chosen
 let MD = null;
@@ -17,7 +17,7 @@ function milkdrop() {
     get src() { return this._s; } };
   const tex = WebGL2RenderingContext.prototype.texImage2D;
   WebGL2RenderingContext.prototype.texImage2D = function (...a) { for (let i = 0; i < a.length; i++) if (a[i] instanceof self.Image) a[i] = a[i]._b; return tex.apply(this, a); };
-  importScripts("butterchurn.min.js?v=12", "butterchurnPresets.min.js?v=12");
+  importScripts("butterchurn.min.js?v=13", "butterchurnPresets.min.js?v=13");
   const bc = self.butterchurn.default || self.butterchurn, pk = self.butterchurnPresets.default || self.butterchurnPresets;
   const presets = pk.getPresets();
   return (MD = { bc, presets, names: Object.keys(presets) });
@@ -140,7 +140,7 @@ async function render(m) {
   }
   const nextPreset = blend => { const md = MD; for (let tries = 0; tries < 5; tries++) { let i = Math.floor(Math.random() * md.names.length); if (i === lastPreset) i = (i + 1) % md.names.length;
     try { viz.loadPreset(md.presets[md.names[i]], blend); lastPreset = i; return; } catch {} } };
-  const st = Scene.makeState(); st.hostsOn = m.hosts !== false; st.bg = m.bg || "field"; st.pic = m.pic || null; const spec = new Float32Array(WIN / 2), mono = new Float32Array(WIN);
+  const st = Scene.makeState(); st.hostsOn = m.hosts !== false; st.bg = m.bg || "field"; st.pic = m.pic || null; st.place = m.place || "mid"; const spec = new Float32Array(WIN / 2), mono = new Float32Array(WIN);
   const spf = src.rate / FPS;                       // audio samples per video frame
   const BLOCK = Math.round(src.rate * 2);           // read audio 2 s at a time
   let blockStart = -1, block = null, audioSent = 0;

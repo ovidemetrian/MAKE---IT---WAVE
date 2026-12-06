@@ -49,6 +49,7 @@
   .sw-field { background: linear-gradient(90deg, #f08a1c, #8a3a5a, #132a7a, #030716); }
   .sw-tri { background: linear-gradient(90deg, #12278f 33%, #fcd116 33% 66%, #ce1126 66%); }
   .sw-green { background: #00b140; }
+  .sw-pl { background: linear-gradient(#ff2d3d, #ff2d3d) 0 calc(var(--y) - .5vmin) / 100% .3vmin no-repeat, linear-gradient(#ffd23f, #ffd23f) 0 var(--y) / 100% .3vmin no-repeat, linear-gradient(#3a7bff, #3a7bff) 0 calc(var(--y) + .5vmin) / 100% .3vmin no-repeat, #1a1420; }
   .sw-pic { background: center / cover no-repeat, linear-gradient(135deg, #3a7bff, #ffd23f 55%, #ff2d3d); }
   .qnote { min-height: 1.4em; }
   .link { background: none; border: 0; color: rgba(255,255,255,.55); font: 800 max(10px, 1.8vmin) Montserrat, Arial, sans-serif; letter-spacing: .25em; cursor: pointer; }
@@ -114,6 +115,12 @@
       <button class="opt" data-o="bg-green"><span class="sw sw-green"></span>GREEN SCREEN</button>
       <button class="opt" data-o="bg-picture"><span class="sw sw-pic"></span>PICTURE</button>
     </div>
+    <div class="small lbl">WAVE PLACE</div>
+    <div class="row opts">
+      <button class="opt" data-o="pl-top"><span class="sw sw-pl" style="--y:30%"></span>UP</button>
+      <button class="opt" data-o="pl-mid"><span class="sw sw-pl" style="--y:50%"></span>MIDDLE</button>
+      <button class="opt" data-o="pl-low"><span class="sw sw-pl" style="--y:70%"></span>DOWN</button>
+    </div>
     <div class="small lbl">EXTRAS</div>
     <div class="row opts">
       <button class="opt" data-o="hosts">TWO HOSTS</button>
@@ -148,7 +155,7 @@
 <input type="file" class="picker" accept="audio/*,.wav,.mp3,.m4a,.aac,.flac,.ogg" multiple hidden>
 <audio class="player" preload="auto"></audio>
 
-<script src="scene.js?v=12"></script>
+<script src="scene.js?v=13"></script>
 <script>
 (() => {
   const $ = s => document.querySelector(s);
@@ -162,13 +169,13 @@
   size(); addEventListener("resize", size);
   const t0 = performance.now();
   function frame(now) {
+    requestAnimationFrame(frame);   // first, so one bad frame can never stop the picture
     if (an && !player.paused) {
       an.getFloatTimeDomainData(td); win.set(td.subarray(512, 1536));
       Scene.feed(st, win, Scene.spectrum(win, spec), actx.sampleRate);
     } else { win.fill(0); for (let i = 0; i < win.length; i++) win[i] = Math.sin(now / 900 + i / 60) * .04; Scene.feed(st, win, Scene.spectrum(win, spec)); }
-    if (look === "milkdrop") { if (viz) viz.render(); }
+    if (look === "milkdrop") { if (viz) mdFrame(now); }
     else Scene.draw(vx, view.width, view.height, Math.max(0, now - t0) / 1000, st, look);
-    requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
 
@@ -208,7 +215,8 @@
     if (!viz && !mdLoading) {
       mdLoading = true;
       try {
-        await loadScript("butterchurn.min.js?v=12"); await loadScript("butterchurnPresets.min.js?v=12");
+        if (!window.butterchurn) await loadScript("butterchurn.min.js?v=13");
+        if (!window.butterchurnPresets) await loadScript("butterchurnPresets.min.js?v=13");
         const bc = window.butterchurn.default || window.butterchurn, pk = window.butterchurnPresets.default || window.butterchurnPresets;
         mdPresets = pk.getPresets(); mdNames = Object.keys(mdPresets);
         if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
@@ -225,6 +233,22 @@
   let mdIn = null;
   function mdDrive() { if (mdIn) return mdIn; const g = actx.createGain(); g.gain.value = 3; const c = actx.createDynamicsCompressor();
     c.threshold.value = -24; c.ratio.value = 6; c.attack.value = .003; c.release.value = .15; srcNode.connect(g); g.connect(c); return (mdIn = c); }
+  // MilkDrop safety: a preset that throws is replaced at once; one that stays black for 4 s while music plays is replaced too;
+  // a phone that drops the WebGL picture gets a fresh visualizer
+  let mdErr = 0, mdDark = 0, mdCheck = 0, mdGl = null;
+  function mdFrame(now) {
+    try { viz.render(); mdErr = 0; } catch { if (++mdErr > 3) { mdNext(0); mdErr = 0; } return; }
+    if (now - mdCheck < 1000) return; mdCheck = now;
+    try {
+      mdGl = mdGl || mdView.getContext("webgl2") || mdView.getContext("webgl");
+      const W = mdGl.drawingBufferWidth, H = mdGl.drawingBufferHeight, px = new Uint8Array(4); let lit = 0;
+      for (let i = 1; i < 5; i++) for (let j = 1; j < 5; j++) { mdGl.readPixels(W * i / 5 | 0, H * j / 5 | 0, 1, 1, mdGl.RGBA, mdGl.UNSIGNED_BYTE, px); lit = Math.max(lit, px[0] + px[1] + px[2]); }
+      mdDark = lit < 24 && an && !player.paused ? mdDark + 1 : 0;
+      if (mdDark >= 4) { mdDark = 0; mdNext(0); }
+    } catch {}
+  }
+  mdView.addEventListener("webglcontextlost", e => { e.preventDefault(); viz = null; mdGl = null; });
+  mdView.addEventListener("webglcontextrestored", () => { if (look === "milkdrop") mdSetup(); });
   function mdNext(blend) { if (!viz) return; for (let t = 0; t < 5; t++) { try { viz.loadPreset(mdPresets[mdNames[Math.random() * mdNames.length | 0]], blend); return; } catch {} } }
   addEventListener("resize", () => { if (viz) { const r = mdView.getBoundingClientRect(); mdView.width = r.width | 0; mdView.height = r.height | 0; viz.setRendererSize(mdView.width, mdView.height); } });
   mdSetup();
@@ -242,13 +266,13 @@
     if (await usePicture(f, true)) { opt.bg = "picture"; saveOpt(); paintOpts(); } else $(".qnote").textContent = "That picture couldn't be opened. Try a JPEG or PNG."; });
   picTx("readonly", s => s.get("pic")).then(b => b && usePicture(b, false)).then(ok => { if (ok) paintOpts(); }).catch(() => {});
   // options, remembered between visits
-  const DEF = { h: true, v: false, s: false, k4: false, hosts: true, mark: true, badge: true, bg: "field" };
+  const DEF = { h: true, v: false, s: false, k4: false, hosts: true, mark: true, badge: true, bg: "field", place: "mid" };
   let opt = Object.assign({}, DEF); try { Object.assign(opt, JSON.parse(localStorage.getItem("miw-opt") || "{}")); } catch {}
   const saveOpt = () => { try { localStorage.setItem("miw-opt", JSON.stringify(opt)); } catch {} };
   const shapesOf = () => ["h", "v", "s"].filter(k => opt[k]);
   function paintOpts() {
-    st.bg = opt.bg === "picture" && !picBlob ? "field" : opt.bg;   // no photo on this phone yet: the colour field until one is picked
-    document.querySelectorAll(".opt").forEach(b => { const k = b.dataset.o; b.classList.toggle("on", k === "hd" ? !opt.k4 : k.startsWith("bg-") ? st.bg === k.slice(3) : !!opt[k]); });
+    st.bg = opt.bg === "picture" && !picBlob ? "field" : opt.bg; st.place = opt.place;   // no photo on this phone yet: the colour field until one is picked
+    document.querySelectorAll(".opt").forEach(b => { const k = b.dataset.o; b.classList.toggle("on", k === "hd" ? !opt.k4 : k.startsWith("bg-") ? st.bg === k.slice(3) : k.startsWith("pl-") ? opt.place === k.slice(3) : !!opt[k]); });
     const n = files.length, sh = shapesOf().length, total = n * sh;
     $(".qnote").textContent = total ? (n > 1 ? n + " files × " : "") + sh + (sh > 1 ? " shapes" : " shape") + " = " + total + (total > 1 ? " videos" : " video") + (opt.k4 ? " in 4K" : "") + (look === "milkdrop" && opt.bg !== "field" ? " · MilkDrop paints its own background" : "") : "Pick at least one shape.";
     $(".go").disabled = !total; badge.hidden = !opt.badge;
@@ -256,7 +280,7 @@
   document.querySelectorAll(".opt").forEach(b => b.addEventListener("click", () => {
     const k = b.dataset.o;
     if (k === "bg-picture") { $(".picpick").click(); return; }   // pick (or change) the photo; it switches on once one is chosen
-    if (k === "hd") opt.k4 = false; else if (k === "k4") opt.k4 = true; else if (k.startsWith("bg-")) opt.bg = k.slice(3); else opt[k] = !opt[k];
+    if (k === "hd") opt.k4 = false; else if (k === "k4") opt.k4 = true; else if (k.startsWith("bg-")) opt.bg = k.slice(3); else if (k.startsWith("pl-")) opt.place = k.slice(3); else opt[k] = !opt[k];
     if (k === "hosts") st.hostsOn = opt.hosts;
     saveOpt(); paintOpts();
   }));
@@ -301,7 +325,7 @@
       const show = (done, txt) => { const all = (i + done) / n; $(".arc").style.strokeDashoffset = 276.5 * (1 - all); $(".pct").textContent = Math.floor(all * 100) + "%"; if (txt) $(".wnote").textContent = tag + txt; };
       show(0, "Getting ready…");
       let note = "";
-      worker = new Worker("render.js?v=12");
+      worker = new Worker("render.js?v=13");
       const finish = r => { try { worker.terminate(); } catch {} worker = null; resolve(Object.assign({ name: j.name, out: j.out, note }, r)); };
       worker.onerror = e => finish({ error: e.message || "Something went wrong." });
       worker.onmessage = e => { const m = e.data;
@@ -309,7 +333,7 @@
         if (m.type === "progress") show(m.done, fmt(m.eta) + " left · " + m.speed.toFixed(1) + "× real time");
         if (m.type === "done" || m.type === "stopped") finish({ size: m.size, seconds: m.seconds, stopped: m.type === "stopped" });
         if (m.type === "error") finish({ error: m.message }); };
-      const msg = { type: "render", shape: j.sh, k4: opt.k4, hosts: opt.hosts, mark: opt.mark, style: look, bg: st.bg, out: j.out };
+      const msg = { type: "render", shape: j.sh, k4: opt.k4, hosts: opt.hosts, mark: opt.mark, style: look, bg: st.bg, place: opt.place, out: j.out };
       if (st.bg === "picture" && picBlob) try { msg.pic = await createImageBitmap(picBlob); } catch {}
       if (isWav(j.f)) worker.postMessage(Object.assign(msg, { wav: true, file: j.f }));
       else {
@@ -375,7 +399,7 @@
   badge.addEventListener("pointermove", e => { if (!drag) return; if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) drag.m = moved = true; if (drag.m) { badge.style.left = e.clientX - drag.dx + "px"; badge.style.top = e.clientY - drag.dy + "px"; } });
   badge.addEventListener("pointerup", () => { const tap = drag && !drag.m; drag = null; if (tap) about.hidden = false; });
   about.innerHTML = `<button class="key k-amber close" style="width:56px;aspect-ratio:1" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="#fff" stroke-width="3"/></svg></button>
-    <h1>MAKE IT WAVE</h1><div class="small">version 12</div><div class="small">Audio in, dancing waves out.</div>
+    <h1>MAKE IT WAVE</h1><div class="small">version 13</div><div class="small">Audio in, dancing waves out.</div>
     <h2>WHAT IT IS</h2><p>A small video maker. Load any audio, a song or a NotebookLM podcast, and it makes a video for every screen, of dancing waves in red, yellow and blue over an ever-changing amber-to-navy colour field, with slow rays and twinkling sparks. No words on screen, so the video is ready for your own editing.</p>
     <h2>HOW TO USE IT</h2><ul><li><b>Red key:</b> load audio. It starts playing so you can watch the waves.</li><li><b>Three-colour key:</b> change the look: Simple Waves (three ribbons), Complex Waves (six rainbow ribbons, bigger), Bars (a bouncing equalizer), Ring, or MilkDrop, the Winamp classic: colourful fractal shapes that melt into a new random preset every 25 seconds. The video uses the look you see.</li><li><b>Amber key:</b> play or pause.</li><li><b>Red key:</b> you can load several files at once; they play in order and become one video each.</li><li><b>Blue key:</b> make the videos. Pick the shapes (horizontal for YouTube and TV, vertical for Shorts and Reels, square for Instagram, or all three), HD or 4K for the big screen, and the extras below. Then MAKE.</li><li>When they're done, tap <b>SAVE</b> on each one, or <b>SAVE ALL</b>.</li></ul>
     <h2>THE EXTRAS</h2><ul><li><b>TWO HOSTS:</b> a NotebookLM podcast has two voices. The picture leans amber when one speaks and blue when the other does, so viewers can see the conversation pass back and forth. It goes by voice pitch, so it's approximate.</li><li><b>BACKGROUND:</b> the warm-to-cool <b>colour field</b>; the <b>TRICOLOR</b>, Romania's red, yellow and blue as a lava lamp, melting into each other at random; or <b>GREEN SCREEN</b>, flat chroma green with nothing but the dancers on it, to key out and lay over your own video in any editor. The background also changes the live preview.</li><li><b>MADE BY OVI:</b> a small signature in the bottom-right corner of the video. Switch it off for a clean picture.</li><li><b>Clean screen:</b> tap anywhere on the picture to hide the keys; tap again to bring them back.</li><li><b>BADGE:</b> the glowing badge in the app, reading MADE BY OVI, then sliding over to OVI STYLE 🫴 and back. Drag it anywhere, tap it for this page, or switch it off. ABOUT in the make panel still opens this page.</li></ul>

@@ -152,10 +152,12 @@
       }
     }
     st.tintH = bg === "green" ? .5 : H;      // green screen keeps the pure red, yellow and blue
-    if (style === "bars") bars(cx, w, h, t, st, u, oy);
+    // WAVE PLACE: the line the waves dance on: the middle, or the top or bottom third, so a picture behind stays visible
+    const wy = h * (st.place === "top" ? 1 / 3 : st.place === "low" ? 2 / 3 : .5);
+    if (style === "bars") bars(cx, w, h, t, st, u, wy);
     else if (style === "ring") ring(cx, w, h, t, st, u, ox, oy);
-    else if (style === "rainbow") rainbowWaves(cx, w, h, t, st, u, oy);
-    else waves(cx, w, h, t, st, u, oy);
+    else if (style === "rainbow") rainbowWaves(cx, w, h, t, st, u, wy);
+    else waves(cx, w, h, t, st, u, wy);
     cx.globalCompositeOperation = "source-over";
     if (bg === "green") return;
     // soft vignette so the edges sit back
@@ -201,7 +203,8 @@
   // each ribbon's colour flows into its neighbour's along its length, and the flow drifts with time
   const RAINBOW = [[255, 45, 61], [255, 130, 30], [255, 210, 63], [60, 220, 120], [58, 123, 255], [170, 80, 255]];
   function rainbowWaves(cx, w, h, t, st, u, oy) {
-    const W = st.wave, n = W.length, amp = h * (.24 + st.level * .5), green = st.bg === "green";
+    const ps = Math.min(oy, h - oy) / (h / 2), L = h * .42 * ps, soft = ps < 1 ? v => L * Math.tanh(v / L) : v => v;   // on a third: a soft limit keeps it on screen
+    const W = st.wave, n = W.length, amp = h * (.24 + st.level * .5) * (.5 + .5 * ps), green = st.bg === "green";
     const set = green ? [0, 2, 4] : [0, 1, 2, 3, 4, 5];   // green screen: no green ribbon, or the key would cut it out
     const m = set.length;
     for (let r = 0; r < m; r++) {
@@ -211,7 +214,7 @@
       for (let i = 0; i <= n; i++) {
         const x = i / n * w, j = Math.min(n - 1, i);
         const env = Math.sin(Math.PI * i / n);                       // ends rest on the centre line
-        const y = oy + sh + (W[(j + r * 7) % n] * (1.6 - r * .18) * amp + Math.sin(i * .09 + ph) * u * .02 * (1 + st.mid * 2)) * env;
+        const y = oy + sh + soft((W[(j + r * 7) % n] * (1.6 - r * .18) * amp + Math.sin(i * .09 + ph) * u * .02 * (1 + st.mid * 2)) * env);
         i ? cx.lineTo(x, y) : cx.moveTo(x, y);
       }
       cx.lineJoin = "round"; cx.lineCap = "round";
@@ -236,8 +239,9 @@
 
   // SIMPLE WAVES (the first one): three ribbons edge to edge through the middle, red · yellow · blue
   function waves(cx, w, h, t, st, u, oy) {
-    const W = st.wave, n = W.length, g = st.wg || 1, L = h * .4;   // L: the ribbons never pass 40% of the height from the centre
-    const amp = h * (.2 + st.level * .06) * (1 + st.kick * .35 + st.bass * .2);
+    const ps = Math.min(oy, h - oy) / (h / 2);                     // 1 in the middle, 2/3 on a third: less room to the edge
+    const W = st.wave, n = W.length, g = st.wg || 1, L = h * .4 * ps;   // L: the ribbons never pass 40% of the room to the edge
+    const amp = h * (.2 + st.level * .06) * (1 + st.kick * .35 + st.bass * .2) * (.5 + .5 * ps);
     const soft = v => L * Math.tanh(v / L);
     for (let k = 0; k < 3; k++) {
       const c = st.bg === "picture" ? WAVES[k] : tint(WAVES[k], st.tintH, .7), ph = t * (1.2 + k * .5) + k * 2.1, sh = (k - 1) * u * .018;
@@ -266,7 +270,7 @@
 
   // BARS: a bouncing equalizer, mirrored up and down from the centre line, with falling peak caps
   function bars(cx, w, h, t, st, u, oy) {
-    const B = st.bands, P = st.peaks, n = B.length * 2, gap = w * .9 / n, bw = gap * .62, x0 = w * .05, H = Math.min(h * .36, u * .42);
+    const B = st.bands, P = st.peaks, n = B.length * 2, gap = w * .9 / n, bw = gap * .62, x0 = w * .05, H = Math.min(h * .36, u * .42) * Math.min(oy, h - oy) / (h / 2);
     for (let i = 0; i < n; i++) {
       const k = i < n / 2 ? n / 2 - 1 - i : i - n / 2;          // bass in the middle, highs to the edges
       const v = B[k], c = tint(tri(i / (n - 1)), st.tintH, .5), x = x0 + i * gap + (gap - bw) / 2, bh = Math.max(u * .006, v * H);
