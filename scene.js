@@ -144,6 +144,7 @@
     st.tintH = bg === "green" ? .5 : H;      // green screen keeps the pure red, yellow and blue
     if (style === "bars") bars(cx, w, h, t, st, u, oy);
     else if (style === "ring") ring(cx, w, h, t, st, u, ox, oy);
+    else if (style === "rainbow") rainbowWaves(cx, w, h, t, st, u, oy);
     else waves(cx, w, h, t, st, u, oy);
     cx.globalCompositeOperation = "source-over";
     if (bg === "green") return;
@@ -186,10 +187,10 @@
   // colour along red → yellow → blue, t in 0..1
   function tri(t) { const A = WAVES; t = Math.max(0, Math.min(1, t)) * 2; const i = Math.min(1, t | 0), f = t - i, a = A[i], b = A[i + 1]; return [a[0] + (b[0] - a[0]) * f | 0, a[1] + (b[1] - a[1]) * f | 0, a[2] + (b[2] - a[2]) * f | 0]; }
 
-  // WAVES: six ribbons edge to edge through the middle, a full rainbow led by red · yellow · blue;
+  // COMPLEX WAVES: six ribbons edge to edge through the middle, a full rainbow led by red · yellow · blue;
   // each ribbon's colour flows into its neighbour's along its length, and the flow drifts with time
   const RAINBOW = [[255, 45, 61], [255, 130, 30], [255, 210, 63], [60, 220, 120], [58, 123, 255], [170, 80, 255]];
-  function waves(cx, w, h, t, st, u, oy) {
+  function rainbowWaves(cx, w, h, t, st, u, oy) {
     const W = st.wave, n = W.length, amp = h * (.24 + st.level * .5), green = st.bg === "green";
     const set = green ? [0, 2, 4] : [0, 1, 2, 3, 4, 5];   // green screen: no green ribbon, or the key would cut it out
     const m = set.length;
@@ -220,6 +221,29 @@
       cx.globalCompositeOperation = "source-over";   // the core is painted, not added, so its colour stays true instead of burning to white
       cx.strokeStyle = g(1, 12); cx.lineWidth = u * (.008 + st.bass * .004); cx.stroke();
       cx.globalCompositeOperation = mode;
+    }
+  }
+
+  // SIMPLE WAVES (the first one): three ribbons edge to edge through the middle, red · yellow · blue
+  function waves(cx, w, h, t, st, u, oy) {
+    const W = st.wave, n = W.length, amp = h * (.16 + st.level * .4);
+    for (let k = 0; k < 3; k++) {
+      const c = tint(WAVES[k], st.tintH, .7), ph = t * (1.2 + k * .5) + k * 2.1, sh = (k - 1) * u * .018;
+      cx.beginPath();
+      for (let i = 0; i <= n; i++) {
+        const x = i / n * w, j = Math.min(n - 1, i);
+        const env = Math.sin(Math.PI * i / n);                       // ends rest on the centre line
+        const y = oy + sh + (W[(j + k * 9) % n] * (1.6 - k * .35) * amp + Math.sin(i * .09 + ph) * u * .012 * (1 + st.mid * 2)) * env;
+        i ? cx.lineTo(x, y) : cx.moveTo(x, y);
+      }
+      // on the tricolour field a soft dark underlay keeps each ribbon readable over its own colour
+      if (st.bg === "tricolor") { cx.strokeStyle = "rgba(10,0,20,.38)"; cx.lineWidth = u * (.03 + st.bass * .02); cx.lineJoin = "round"; cx.stroke(); }
+      // glow pass (wide, soft) then the bright core
+      if (st.bg === "green") {   // green screen: solid colour only, no see-through glow, so the key stays clean
+        cx.strokeStyle = `rgb(${c[0]},${c[1]},${c[2]})`; cx.lineWidth = u * (.009 + st.bass * .006); cx.lineJoin = "round"; cx.stroke(); continue;
+      }
+      cx.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},${.18 + st.level * .15})`; cx.lineWidth = u * (.022 + st.bass * .02); cx.lineJoin = "round"; cx.stroke();
+      cx.strokeStyle = `rgba(${Math.min(255, c[0] + 60)},${Math.min(255, c[1] + 60)},${Math.min(255, c[2] + 60)},.95)`; cx.lineWidth = u * .0045; cx.stroke();
     }
   }
 

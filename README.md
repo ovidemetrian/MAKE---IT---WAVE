@@ -5,7 +5,7 @@
 Live: https://ovidemetrian.github.io/MAKE---IT---WAVE/ · installable from the phone's home screen (PWA).
 
 ## How it works
-- **Looks:** Waves, Bars (bouncing equalizer), Ring, and **MilkDrop**, the Winamp classic, with a random preset every 25 seconds.
+- **Looks:** Simple Waves (three ribbons), Complex Waves (six rainbow ribbons, bigger), Bars (bouncing equalizer), Ring, and **MilkDrop**, the Winamp classic, with a random preset every 25 seconds.
 - **Red key:** load one audio file or many (they play in order) · **Amber key:** play / pause · **Blue key:** make the videos.
 - **Every screen in one tap:** horizontal (YouTube, TV), vertical (Shorts, Reels), square (Instagram), any or all, each laid out for its own shape. **HD or 4K** for the big screen.
 - **Batch:** load several files, tap MAKE once, get one video per file per shape. Save each, or SAVE ALL.
