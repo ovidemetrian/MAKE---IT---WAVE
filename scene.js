@@ -152,6 +152,7 @@
       }
     }
     st.tintH = bg === "green" ? .5 : H;      // green screen keeps the pure red, yellow and blue
+    if (st.rip && bg !== "green") ripples(cx, w, h, t, st, u);
     // WAVE PLACE: the line the waves dance on: the middle, or the top or bottom third, so a picture behind stays visible
     // (a number is a spot dragged by hand: a share of the height, kept between 20% and 80%)
     const pf = typeof st.place === "number" ? Math.min(.8, Math.max(.2, st.place)) : st.place === "top" ? 1 / 3 : st.place === "low" ? 2 / 3 : .5;
@@ -204,6 +205,28 @@
   // COMPLEX WAVES: six ribbons edge to edge through the middle, a full rainbow led by red · yellow · blue;
   // each ribbon's colour flows into its neighbour's along its length, and the flow drifts with time
   const RAINBOW = [[255, 45, 61], [255, 130, 30], [255, 210, 63], [60, 220, 120], [58, 123, 255], [170, 80, 255]];
+  // RIPPLES: thin rings spreading from the dead centre, like a drop in still water. Each kick drops one;
+  // in a quiet stretch a slow sonar ping keeps it breathing. White, with a faint red, yellow or blue echo ring behind.
+  function ripples(cx, w, h, t, st, u) {
+    const R = st.rips || (st.rips = []), DUR = 2.6, cxp = w / 2, cyp = h / 2, max = Math.hypot(w, h) * .55;
+    const last = R.length ? R[R.length - 1].t0 : -9;
+    if (t < last) R.length = 0;                                     // time jumped back (a new song): start clean
+    if ((st.kick > .99 && t - last > .3) || t - last > 2.4) R.push({ t0: t, k: (st.rc = ((st.rc || 0) + 1) % 3), s: .6 + Math.min(1, st.level * 2) * .4 });
+    while (R.length && t - R[0].t0 > DUR) R.shift();
+    if (R.length > 12) R.splice(0, R.length - 12);
+    const lw = Math.max(1.5, u / 600), op = cx.globalCompositeOperation;
+    cx.globalCompositeOperation = "source-over";
+    for (const p of R) {
+      const a = (t - p.t0) / DUR, e = 1 - (1 - a) * (1 - a), fade = Math.pow(1 - a, 1.4) * p.s;   // fast out, slowing down, fading, like water
+      const r = max * e, c = WAVES[p.k];
+      const ring = (rr, col, al) => { cx.strokeStyle = `rgba(${col},${al * .25})`; cx.lineWidth = lw * 4; cx.beginPath(); cx.arc(cxp, cyp, rr, 0, TAU); cx.stroke();   // soft halo
+        cx.strokeStyle = `rgba(${col},${al})`; cx.lineWidth = lw; cx.stroke(); };                                                                          // the thin line
+      if (r > u * .03) ring(r * .88, `${c[0]},${c[1]},${c[2]}`, fade * .9);
+      ring(r, "255,255,255", Math.min(1, fade * 1.1));
+      if (a < .12) { cx.fillStyle = `rgba(255,255,255,${(1 - a / .12) * .7 * p.s})`; cx.beginPath(); cx.arc(cxp, cyp, u * .006, 0, TAU); cx.fill(); }   // the drop itself
+    }
+    cx.globalCompositeOperation = op;
+  }
   function rainbowWaves(cx, w, h, t, st, u, oy) {
     const ps = Math.min(oy, h - oy) / (h / 2), L = h * .42 * ps, soft = ps < 1 ? v => L * Math.tanh(v / L) : v => v;   // on a third: a soft limit keeps it on screen
     const W = st.wave, n = W.length, amp = h * (.24 + st.level * .5) * (.5 + .5 * ps), green = st.bg === "green";

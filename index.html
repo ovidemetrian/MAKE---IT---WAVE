@@ -127,6 +127,7 @@
       <button class="opt" data-o="hosts">TWO HOSTS</button>
       <button class="opt" data-o="mark">MADE BY OVI</button>
       <button class="opt" data-o="badge">BADGE</button>
+      <button class="opt" data-o="rip">RIPPLES</button>
     </div>
     <div class="note qnote"></div>
     <div class="row"><button class="key k-blue go">MAKE</button><button class="key k-amber cancel">BACK</button></div>
@@ -156,7 +157,7 @@
 <input type="file" class="picker" accept="audio/*,.wav,.mp3,.m4a,.aac,.flac,.ogg" multiple hidden>
 <audio class="player" preload="auto"></audio>
 
-<script src="scene.js?v=14"></script>
+<script src="scene.js?v=15"></script>
 <script>
 (() => {
   const $ = s => document.querySelector(s);
@@ -216,8 +217,8 @@
     if (!viz && !mdLoading) {
       mdLoading = true;
       try {
-        if (!window.butterchurn) await loadScript("butterchurn.min.js?v=14");
-        if (!window.butterchurnPresets) await loadScript("butterchurnPresets.min.js?v=14");
+        if (!window.butterchurn) await loadScript("butterchurn.min.js?v=15");
+        if (!window.butterchurnPresets) await loadScript("butterchurnPresets.min.js?v=15");
         const bc = window.butterchurn.default || window.butterchurn, pk = window.butterchurnPresets.default || window.butterchurnPresets;
         mdPresets = pk.getPresets(); mdNames = Object.keys(mdPresets);
         if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
@@ -267,14 +268,14 @@
     if (await usePicture(f, true)) { opt.bg = "picture"; saveOpt(); paintOpts(); } else $(".qnote").textContent = "That picture couldn't be opened. Try a JPEG or PNG."; });
   picTx("readonly", s => s.get("pic")).then(b => b && usePicture(b, false)).then(ok => { if (ok) paintOpts(); }).catch(() => {});
   // options, remembered between visits
-  const DEF = { h: true, v: false, s: false, k4: false, hosts: true, mark: true, badge: true, bg: "field", place: "mid" };
+  const DEF = { h: true, v: false, s: false, k4: false, hosts: true, mark: true, badge: true, bg: "field", place: "mid", rip: true };
   let opt = Object.assign({}, DEF); try { Object.assign(opt, JSON.parse(localStorage.getItem("miw-opt") || "{}")); } catch {}
   const saveOpt = () => { try { localStorage.setItem("miw-opt", JSON.stringify(opt)); } catch {} };
   const PL = { top: 1 / 3, mid: .5, low: 2 / 3 }, placeOf = v => typeof v === "number" ? v : PL[v] || .5;
   opt.place = placeOf(opt.place);
   const shapesOf = () => ["h", "v", "s"].filter(k => opt[k]);
   function paintOpts() {
-    st.bg = opt.bg === "picture" && !picBlob ? "field" : opt.bg; st.place = opt.place;   // no photo on this phone yet: the colour field until one is picked
+    st.bg = opt.bg === "picture" && !picBlob ? "field" : opt.bg; st.place = opt.place; st.rip = opt.rip;   // no photo on this phone yet: the colour field until one is picked
     document.querySelectorAll(".opt").forEach(b => { const k = b.dataset.o; b.classList.toggle("on", k === "hd" ? !opt.k4 : k.startsWith("bg-") ? st.bg === k.slice(3) : k.startsWith("pl-") ? Math.abs(placeOf(opt.place) - PL[k.slice(3)]) < .02 : !!opt[k]); });
     const n = files.length, sh = shapesOf().length, total = n * sh;
     $(".qnote").textContent = total ? (n > 1 ? n + " files × " : "") + sh + (sh > 1 ? " shapes" : " shape") + " = " + total + (total > 1 ? " videos" : " video") + (opt.k4 ? " in 4K" : "") + (look === "milkdrop" && opt.bg !== "field" ? " · MilkDrop paints its own background" : "") : "Pick at least one shape.";
@@ -328,7 +329,7 @@
       const show = (done, txt) => { const all = (i + done) / n; $(".arc").style.strokeDashoffset = 276.5 * (1 - all); $(".pct").textContent = Math.floor(all * 100) + "%"; if (txt) $(".wnote").textContent = tag + txt; };
       show(0, "Getting ready…");
       let note = "";
-      worker = new Worker("render.js?v=14");
+      worker = new Worker("render.js?v=15");
       const finish = r => { try { worker.terminate(); } catch {} worker = null; resolve(Object.assign({ name: j.name, out: j.out, note }, r)); };
       worker.onerror = e => finish({ error: e.message || "Something went wrong." });
       worker.onmessage = e => { const m = e.data;
@@ -336,7 +337,7 @@
         if (m.type === "progress") show(m.done, fmt(m.eta) + " left · " + m.speed.toFixed(1) + "× real time");
         if (m.type === "done" || m.type === "stopped") finish({ size: m.size, seconds: m.seconds, stopped: m.type === "stopped" });
         if (m.type === "error") finish({ error: m.message }); };
-      const msg = { type: "render", shape: j.sh, k4: opt.k4, hosts: opt.hosts, mark: opt.mark, style: look, bg: st.bg, place: opt.place, out: j.out };
+      const msg = { type: "render", shape: j.sh, k4: opt.k4, hosts: opt.hosts, mark: opt.mark, style: look, bg: st.bg, place: opt.place, rip: opt.rip, out: j.out };
       if (st.bg === "picture" && picBlob) try { msg.pic = await createImageBitmap(picBlob); } catch {}
       if (isWav(j.f)) worker.postMessage(Object.assign(msg, { wav: true, file: j.f }));
       else {
@@ -402,10 +403,10 @@
   badge.addEventListener("pointermove", e => { if (!drag) return; if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) drag.m = moved = true; if (drag.m) { badge.style.left = e.clientX - drag.dx + "px"; badge.style.top = e.clientY - drag.dy + "px"; } });
   badge.addEventListener("pointerup", () => { const tap = drag && !drag.m; drag = null; if (tap) about.hidden = false; });
   about.innerHTML = `<button class="key k-amber close" style="width:56px;aspect-ratio:1" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="#fff" stroke-width="3"/></svg></button>
-    <h1>MAKE IT WAVE</h1><div class="small">version 14</div><div class="small">Audio in, dancing waves out.</div>
+    <h1>MAKE IT WAVE</h1><div class="small">version 15</div><div class="small">Audio in, dancing waves out.</div>
     <h2>WHAT IT IS</h2><p>A small video maker. Load any audio, a song or a NotebookLM podcast, and it makes a video for every screen, of dancing waves in red, yellow and blue over an ever-changing amber-to-navy colour field, with slow rays and twinkling sparks. No words on screen, so the video is ready for your own editing.</p>
     <h2>HOW TO USE IT</h2><ul><li><b>Red key:</b> load audio. It starts playing so you can watch the waves.</li><li><b>Three-colour key:</b> change the look: Simple Waves (three ribbons), Complex Waves (six rainbow ribbons, bigger), Bars (a bouncing equalizer), Ring, or MilkDrop, the Winamp classic: colourful fractal shapes that melt into a new random preset every 25 seconds. The video uses the look you see.</li><li><b>Amber key:</b> play or pause.</li><li><b>Red key:</b> you can load several files at once; they play in order and become one video each.</li><li><b>Blue key:</b> make the videos. Pick the shapes (horizontal for YouTube and TV, vertical for Shorts and Reels, square for Instagram, or all three), HD or 4K for the big screen, and the extras below. Then MAKE.</li><li>When they're done, tap <b>SAVE</b> on each one, or <b>SAVE ALL</b>.</li></ul>
-    <h2>THE EXTRAS</h2><ul><li><b>TWO HOSTS:</b> a NotebookLM podcast has two voices. The picture leans amber when one speaks and blue when the other does, so viewers can see the conversation pass back and forth. It goes by voice pitch, so it's approximate.</li><li><b>BACKGROUND:</b> the warm-to-cool <b>colour field</b>; the <b>TRICOLOR</b>, Romania's red, yellow and blue as a lava lamp, melting into each other at random; or <b>GREEN SCREEN</b>, flat chroma green with nothing but the dancers on it, to key out and lay over your own video in any editor. The background also changes the live preview.</li><li><b>MADE BY OVI:</b> a small signature in the bottom-right corner of the video. Switch it off for a clean picture.</li><li><b>MOVE THE WAVE:</b> drag up or down on the picture to put the waves anywhere, so they don't cover what matters in your photo; UP, MIDDLE and DOWN in the make panel are quick presets. The video uses the same spot.</li><li><b>Clean screen:</b> tap anywhere on the picture to hide the keys; tap again to bring them back.</li><li><b>BADGE:</b> the glowing badge in the app, reading MADE BY OVI, then sliding over to OVI STYLE 🫴 and back. Drag it anywhere, tap it for this page, or switch it off. ABOUT in the make panel still opens this page.</li></ul>
+    <h2>THE EXTRAS</h2><ul><li><b>TWO HOSTS:</b> a NotebookLM podcast has two voices. The picture leans amber when one speaks and blue when the other does, so viewers can see the conversation pass back and forth. It goes by voice pitch, so it's approximate.</li><li><b>BACKGROUND:</b> the warm-to-cool <b>colour field</b>; the <b>TRICOLOR</b>, Romania's red, yellow and blue as a lava lamp, melting into each other at random; or <b>GREEN SCREEN</b>, flat chroma green with nothing but the dancers on it, to key out and lay over your own video in any editor. The background also changes the live preview.</li><li><b>MADE BY OVI:</b> a small signature in the bottom-right corner of the video. Switch it off for a clean picture.</li><li><b>RIPPLES:</b> thin rings spreading from the centre like a drop in water, one on each kick drum, with a slow sonar ping when the music is quiet. Switch them off for a calmer picture.</li><li><b>MOVE THE WAVE:</b> drag up or down on the picture to put the waves anywhere, so they don't cover what matters in your photo; UP, MIDDLE and DOWN in the make panel are quick presets. The video uses the same spot.</li><li><b>Clean screen:</b> tap anywhere on the picture to hide the keys; tap again to bring them back.</li><li><b>BADGE:</b> the glowing badge in the app, reading MADE BY OVI, then sliding over to OVI STYLE 🫴 and back. Drag it anywhere, tap it for this page, or switch it off. ABOUT in the make panel still opens this page.</li></ul>
     <h2>HOW IT'S MADE</h2><p>The video isn't filmed off the screen. It's built frame by frame from the sound file, in the background, usually faster than real time, and written straight into the phone's storage. The sound doesn't need to play, the screen can do other things, and a phone call only pauses it. Long podcasts: use NotebookLM's WAV download. It's read piece by piece, so an hour never has to fit in memory.</p>
     <p class="small">If the phone closes the app completely (very low memory), the video stops there, so plug in the charger for long ones.</p>
     <div class="credit">Design by Ovi Demetrian · built with Claude<br>MilkDrop look: Butterchurn by Jordan Berg (MIT), a web version of MilkDrop by Ryan Geiss; presets by their original MilkDrop authors.</div>`;
