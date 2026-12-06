@@ -36,6 +36,11 @@
     const raw = st.raw || (st.raw = new Float32Array(W.length));
     for (let i = 0; i < W.length; i++) { let a = 0; const s0 = i * step | 0; for (let k = 0; k < step; k++) a += samples[s0 + k] || 0; raw[i] = a / step; }
     for (let i = 0; i < W.length; i++) { const v = (raw[Math.max(0, i - 2)] + 2 * raw[Math.max(0, i - 1)] + 3 * raw[i] + 2 * raw[Math.min(W.length - 1, i + 1)] + raw[Math.min(W.length - 1, i + 2)]) / 9; W[i] = W[i] * .5 + v * 1.4 * .5; }
+    // auto-gain for the simple waves: quiet passages are lifted so the ribbons keep dancing, loud ones are held back
+    // so they never slam into the top and bottom. Drops at once on a loud hit, climbs back over about a second.
+    let pk = 0; for (let i = 0; i < W.length; i++) pk = Math.max(pk, Math.abs(W[i]));
+    const want = rms < .004 ? 1 : Math.min(7, .85 / Math.max(.02, pk));
+    st.wg = st.wg == null ? want : want < st.wg ? st.wg + (want - st.wg) * .5 : st.wg + (want - st.wg) * .035;
   }
 
   // TWO HOSTS: a NotebookLM podcast has two voices, usually one lower and one higher. Track the voice pitch,
@@ -83,6 +88,11 @@
     if (bg === "green") {
       // GREEN SCREEN: flat broadcast chroma green, nothing else behind the dancers, so it keys out cleanly
       cx.globalCompositeOperation = "source-over"; cx.fillStyle = "#00b140"; cx.fillRect(0, 0, w, h);
+    } else if (bg === "picture" && st.pic) {
+      // PICTURE: the person's own photo, filling the frame (cropped to fit, never stretched), dimmed a little so the waves stand out
+      const p = st.pic, f = Math.max(w / p.width, h / p.height), dw = p.width * f, dh = p.height * f;
+      cx.globalCompositeOperation = "source-over"; cx.drawImage(p, (w - dw) / 2, (h - dh) / 2, dw, dh);
+      cx.fillStyle = `rgba(0,0,0,${.28 - st.bass * .08})`; cx.fillRect(0, 0, w, h);
     } else if (bg === "tricolor") {
       // TRICOLOR: Romania's red, yellow and blue as a lava lamp, melting into each other at random
       lava(cx, w, h, t, st);
@@ -206,7 +216,7 @@
       }
       cx.lineJoin = "round"; cx.lineCap = "round";
       // on the tricolour field a soft dark underlay keeps each ribbon readable over its own colour
-      if (st.bg === "tricolor") { cx.strokeStyle = "rgba(10,0,20,.38)"; cx.lineWidth = u * (.045 + st.bass * .03); cx.stroke(); }
+      if (st.bg === "tricolor" || st.bg === "picture") { cx.strokeStyle = "rgba(10,0,20,.38)"; cx.lineWidth = u * (.045 + st.bass * .03); cx.stroke(); }
       if (green) {   // green screen: solid colour only, no see-through glow, so the key stays clean
         cx.strokeStyle = `rgb(${c[0]},${c[1]},${c[2]})`; cx.lineWidth = u * (.016 + st.bass * .01); cx.stroke(); continue;
       }
@@ -226,23 +236,30 @@
 
   // SIMPLE WAVES (the first one): three ribbons edge to edge through the middle, red · yellow · blue
   function waves(cx, w, h, t, st, u, oy) {
-    const W = st.wave, n = W.length, amp = h * (.16 + st.level * .4);
+    const W = st.wave, n = W.length, g = st.wg || 1, L = h * .4;   // L: the ribbons never pass 40% of the height from the centre
+    const amp = h * (.2 + st.level * .06) * (1 + st.kick * .35 + st.bass * .2);
+    const soft = v => L * Math.tanh(v / L);
     for (let k = 0; k < 3; k++) {
-      const c = tint(WAVES[k], st.tintH, .7), ph = t * (1.2 + k * .5) + k * 2.1, sh = (k - 1) * u * .018;
+      const c = st.bg === "picture" ? WAVES[k] : tint(WAVES[k], st.tintH, .7), ph = t * (1.2 + k * .5) + k * 2.1, sh = (k - 1) * u * .018;
       cx.beginPath();
       for (let i = 0; i <= n; i++) {
         const x = i / n * w, j = Math.min(n - 1, i);
         const env = Math.sin(Math.PI * i / n);                       // ends rest on the centre line
-        const y = oy + sh + (W[(j + k * 9) % n] * (1.6 - k * .35) * amp + Math.sin(i * .09 + ph) * u * .012 * (1 + st.mid * 2)) * env;
+        const y = oy + sh + soft((W[(j + k * 9) % n] * g * (1.6 - k * .35) * amp + Math.sin(i * .09 + ph) * u * .014 * (1 + st.mid * 2)) * env);
         i ? cx.lineTo(x, y) : cx.moveTo(x, y);
       }
       // on the tricolour field a soft dark underlay keeps each ribbon readable over its own colour
-      if (st.bg === "tricolor") { cx.strokeStyle = "rgba(10,0,20,.38)"; cx.lineWidth = u * (.03 + st.bass * .02); cx.lineJoin = "round"; cx.stroke(); }
+      if (st.bg === "tricolor" || st.bg === "picture") { cx.strokeStyle = "rgba(10,0,20,.38)"; cx.lineWidth = u * (.03 + st.bass * .02); cx.lineJoin = "round"; cx.stroke(); }
       // glow pass (wide, soft) then the bright core
       if (st.bg === "green") {   // green screen: solid colour only, no see-through glow, so the key stays clean
         cx.strokeStyle = `rgb(${c[0]},${c[1]},${c[2]})`; cx.lineWidth = u * (.009 + st.bass * .006); cx.lineJoin = "round"; cx.stroke(); continue;
       }
       cx.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},${.18 + st.level * .15})`; cx.lineWidth = u * (.022 + st.bass * .02); cx.lineJoin = "round"; cx.stroke();
+      if (st.bg === "picture") {   // over a photo, additive light turns every colour white: paint the true red, yellow and blue on top
+        const op = cx.globalCompositeOperation; cx.globalCompositeOperation = "source-over";
+        cx.strokeStyle = `rgb(${c[0]},${c[1]},${c[2]})`; cx.lineWidth = u * .007; cx.stroke();
+        cx.globalCompositeOperation = op; continue;
+      }
       cx.strokeStyle = `rgba(${Math.min(255, c[0] + 60)},${Math.min(255, c[1] + 60)},${Math.min(255, c[2] + 60)},.95)`; cx.lineWidth = u * .0045; cx.stroke();
     }
   }
