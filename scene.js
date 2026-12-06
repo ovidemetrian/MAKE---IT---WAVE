@@ -253,14 +253,16 @@
         col = [c[0] + (c2[0] - c[0]) * b, c[1] + (c2[1] - c[1]) * b, c[2] + (c2[2] - c[2]) * b].map(v => Math.min(255, v + lift) | 0);
         gr.addColorStop(s / 4, `rgba(${col[0]},${col[1]},${col[2]},${a})`); }
       return gr; };
-    const mode = cx.globalCompositeOperation, edge = st.bg === "tricolor" || st.bg === "picture";
+    const mode = cx.globalCompositeOperation, edge = st.bg === "tricolor" || st.bg === "picture", white = edge && st.accent === "white";
+    // 0. CLASSIC: on the tricolour or a picture, a soft dark shadow under every ribbon keeps it readable
+    if (edge && !white) { cx.globalCompositeOperation = "source-over"; cx.strokeStyle = "rgba(10,0,20,.38)"; for (const q of rib) { cx.lineWidth = u * (.045 + st.bass * .03); cx.stroke(q.path); } }
     // 1. the wide soft glow of every ribbon (added light)
     cx.globalCompositeOperation = "lighter";
-    for (const q of rib) { cx.strokeStyle = g(q, (.3 + st.level * .2) * (edge ? .6 : 1), 0); cx.lineWidth = u * (.036 + st.bass * .03); cx.stroke(q.path); }
-    // 2. on the tricolour or a picture, a thin bright white edge; 3. the core, painted so its colour stays true
+    for (const q of rib) { cx.strokeStyle = g(q, (.3 + st.level * .2) * (white ? .6 : 1), 0); cx.lineWidth = u * (.036 + st.bass * .03); cx.stroke(q.path); }
+    // 2. WHITE ACCENT: a thin bright white edge; 3. the core, painted so its colour stays true
     cx.globalCompositeOperation = "source-over";
     for (const q of rib) {
-      if (edge) { cx.strokeStyle = "rgba(255,255,250,.8)"; cx.lineWidth = u * (.013 + st.bass * .005); cx.stroke(q.path); }
+      if (white) { cx.strokeStyle = "rgba(255,255,250,.8)"; cx.lineWidth = u * (.013 + st.bass * .005); cx.stroke(q.path); }
       cx.strokeStyle = g(q, 1, 12); cx.lineWidth = u * (.008 + st.bass * .004); cx.stroke(q.path);
     }
     cx.globalCompositeOperation = mode;
@@ -271,9 +273,9 @@
     const ps = Math.min(oy, h - oy) / (h / 2);                     // 1 in the middle, 2/3 on a third: less room to the edge
     const W = st.wave, n = W.length, g = st.wg || 1, L = h * .4 * ps;   // L: the ribbons never pass 40% of the room to the edge
     const amp = h * (.2 + st.level * .06) * (1 + st.kick * .35 + st.bass * .2) * (.5 + .5 * ps);
-    const soft = v => L * Math.tanh(v / L), rib = [], edge = st.bg === "tricolor" || st.bg === "picture";
+    const soft = v => L * Math.tanh(v / L), rib = [], edge = st.bg === "tricolor" || st.bg === "picture", white = edge && st.accent === "white";
     for (let k = 0; k < 3; k++) {
-      const c = edge ? WAVES[k] : tint(WAVES[k], st.tintH, .7), ph = t * (1.2 + k * .5) + k * 2.1, sh = (k - 1) * u * .018, path = new Path2D();
+      const c = white || st.bg === "picture" ? WAVES[k] : tint(WAVES[k], st.tintH, .7), ph = t * (1.2 + k * .5) + k * 2.1, sh = (k - 1) * u * .018, path = new Path2D();
       for (let i = 0; i <= n; i++) {
         const x = i / n * w, j = Math.min(n - 1, i);
         const env = Math.pow(Math.sin(Math.PI * i / n), .35);       // alive almost to the edges, resting on the line only at the very ends
@@ -287,13 +289,20 @@
       for (const [p, c] of rib) { cx.strokeStyle = `rgb(${c[0]},${c[1]},${c[2]})`; cx.lineWidth = u * (.009 + st.bass * .006); cx.stroke(p); }
       return;
     }
+    // 0. CLASSIC: on the tricolour or a picture, a soft dark shadow under each ribbon
+    if (edge && !white) { cx.strokeStyle = "rgba(10,0,20,.38)"; cx.lineWidth = u * (.03 + st.bass * .02); for (const [p] of rib) cx.stroke(p); }
     // 1. the soft coloured glow of all three
     for (const [p, c] of rib) { cx.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},${.18 + st.level * .15})`; cx.lineWidth = u * (.022 + st.bass * .02); cx.stroke(p); }
-    if (!edge) {   // 2. on the colour field: bright cores added as light, as always
+    if (!white && st.bg === "picture") {   // CLASSIC over a photo: the true red, yellow and blue painted on (added light would turn them white)
+      const op = cx.globalCompositeOperation; cx.globalCompositeOperation = "source-over";
+      for (const [p, c] of rib) { cx.strokeStyle = `rgb(${c[0]},${c[1]},${c[2]})`; cx.lineWidth = u * .007; cx.stroke(p); }
+      cx.globalCompositeOperation = op; return;
+    }
+    if (!white) {   // 2. bright cores added as light, as always
       for (const [p, c] of rib) { cx.strokeStyle = `rgba(${Math.min(255, c[0] + 60)},${Math.min(255, c[1] + 60)},${Math.min(255, c[2] + 60)},.95)`; cx.lineWidth = u * .0045; cx.stroke(p); }
       return;
     }
-    // 2. on the tricolour or a picture: a bright white edge, then the true red, yellow and blue painted on it
+    // 2. WHITE ACCENT: a bright white edge, then the true red, yellow and blue painted on it
     const op = cx.globalCompositeOperation; cx.globalCompositeOperation = "source-over";
     for (const [p, c] of rib) {
       cx.strokeStyle = "rgba(255,255,250,.85)"; cx.lineWidth = u * (.011 + st.bass * .004); cx.stroke(p);
@@ -308,7 +317,8 @@
     for (let i = 0; i < n; i++) {
       const k = i < n / 2 ? n / 2 - 1 - i : i - n / 2;          // bass in the middle, highs to the edges
       const v = B[k], c = tint(tri(i / (n - 1)), st.tintH, .5), x = x0 + i * gap + (gap - bw) / 2, bh = Math.max(u * .006, v * H);
-      if (st.bg === "tricolor") { cx.fillStyle = "rgba(255,255,250,.5)"; cx.fillRect(x - bw * .15, oy - bh - u * .005, bw * 1.3, bh * 2 + u * .01); }
+      if (st.bg === "tricolor" || st.bg === "picture") { if (st.accent === "white") { cx.fillStyle = "rgba(255,255,250,.5)"; cx.fillRect(x - bw * .15, oy - bh - u * .005, bw * 1.3, bh * 2 + u * .01); }
+        else { cx.fillStyle = "rgba(10,0,20,.4)"; cx.fillRect(x - bw * .3, oy - bh - u * .008, bw * 1.6, bh * 2 + u * .016); } }
       const gs = st.bg === "green";
       if (gs) { cx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`; cx.fillRect(x, oy - bh, bw, bh * 2); const py = P[k] * H + u * .014;
         cx.fillStyle = "#fff"; cx.fillRect(x, oy - py - u * .006, bw, u * .006); cx.fillRect(x, oy + py, bw, u * .006); continue; }
@@ -331,7 +341,7 @@
     for (let i = 0; i < n; i++) {
       const k = i < NB ? i : n - 1 - i, a = rot + i / n * TAU - Math.PI / 2, v = B[k], c = tint(tri((Math.sin(a - rot + t * .3) + 1) / 2), st.tintH, .5);
       const ca = Math.cos(a), sa = Math.sin(a), r1 = r0 + u * .012, r2 = r1 + u * .01 + v * L;
-      if (st.bg === "tricolor") { cx.strokeStyle = "rgba(255,255,250,.5)"; cx.lineWidth = u * .016; cx.beginPath(); cx.moveTo(ox + ca * r1, oy + sa * r1); cx.lineTo(ox + ca * r2, oy + sa * r2); cx.stroke(); }
+      if (st.bg === "tricolor" || st.bg === "picture") { const wa = st.accent === "white"; cx.strokeStyle = wa ? "rgba(255,255,250,.5)" : "rgba(10,0,20,.4)"; cx.lineWidth = u * (wa ? .016 : .022); cx.beginPath(); cx.moveTo(ox + ca * r1, oy + sa * r1); cx.lineTo(ox + ca * r2, oy + sa * r2); cx.stroke(); }
       if (st.bg === "green") { cx.strokeStyle = `rgb(${c[0]},${c[1]},${c[2]})`; cx.lineWidth = u * .011; cx.beginPath(); cx.moveTo(ox + ca * r1, oy + sa * r1); cx.lineTo(ox + ca * r2, oy + sa * r2); cx.stroke(); }
       else {
       cx.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},.28)`; cx.lineWidth = u * .02; cx.beginPath(); cx.moveTo(ox + ca * r1, oy + sa * r1); cx.lineTo(ox + ca * r2, oy + sa * r2); cx.stroke();

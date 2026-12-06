@@ -12,6 +12,7 @@ Live: https://ovidemetrian.github.io/MAKE---IT---WAVE/ · installable from the p
 - **Two hosts:** for NotebookLM podcasts, the picture leans amber when one voice speaks and blue when the other does (from voice pitch, so approximate).
 - **Backgrounds:** the warm-to-cool colour field, **TRICOLOR** (Romania's red, yellow and blue as a lava lamp, melting at random), **PICTURE** (any photo from your phone, filled to the frame, waves on top in true red, yellow and blue; the app remembers it), or **GREEN SCREEN** (flat chroma green, solid colours only, to key out and lay over your own video).
 - **MADE BY OVI:** a small corner signature in the video (switchable), and the app's badge sits in the top-right corner: drag it anywhere, tap it for About, or switch it off.
+- **Edge:** on the tricolor or a picture, **CLASSIC** keeps a soft dark shadow under the waves; **WHITE ACCENT** gives them a bright white rim, like neon tubes. Waves and bars run edge to edge.
 - **Ripples:** thin white rings with a faint red, yellow or blue echo spread from the centre like a drop in water, one on each kick drum, plus a slow sonar ping in quiet stretches. On by default, switch off under EXTRAS (never on green screen).
 - **Move the wave by hand:** drag up or down on the picture to put the waves anywhere between 20% and 80% of the height; the video uses the same spot.
 - **Wave place:** UP, MIDDLE or DOWN puts the waves' centre line on the top third, the middle or the bottom third, so the picture behind stays visible. On a third the swing is smaller, so it never leaves the frame.
