@@ -153,7 +153,9 @@
     }
     st.tintH = bg === "green" ? .5 : H;      // green screen keeps the pure red, yellow and blue
     // WAVE PLACE: the line the waves dance on: the middle, or the top or bottom third, so a picture behind stays visible
-    const wy = h * (st.place === "top" ? 1 / 3 : st.place === "low" ? 2 / 3 : .5);
+    // (a number is a spot dragged by hand: a share of the height, kept between 20% and 80%)
+    const pf = typeof st.place === "number" ? Math.min(.8, Math.max(.2, st.place)) : st.place === "top" ? 1 / 3 : st.place === "low" ? 2 / 3 : .5;
+    const wy = h * pf;
     if (style === "bars") bars(cx, w, h, t, st, u, wy);
     else if (style === "ring") ring(cx, w, h, t, st, u, ox, oy);
     else if (style === "rainbow") rainbowWaves(cx, w, h, t, st, u, wy);
