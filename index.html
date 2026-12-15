@@ -84,6 +84,26 @@
   .about p, .about li { max-width: 640px; color: rgba(255,255,255,.86); }
   .about .close { position: fixed; top: 14px; right: 14px; }
   .about .credit { margin-top: 28px; font-size: 12px; color: rgba(255,255,255,.55); }
+
+  /* the MAKE page as a grid that fits inside the square stage: no scrolling, nothing outside the square */
+  .stage { container-type: size; }
+  .pick { place-items: stretch; }
+  .box.sq { width: 100%; height: 100%; padding: 3cqmin 3.5cqmin; display: flex; flex-direction: column; justify-content: center; gap: .9cqmin; }
+  .box.sq .lbl { margin: 1cqmin 0 0; font-size: max(9px, 2.3cqmin); letter-spacing: .22em; }
+  .box.sq .opts { margin: 0; gap: 1.4cqmin; }
+  .box.sq .opt { max-width: none; padding: 1.4cqmin .6cqmin; min-height: 9.5cqmin; border-radius: 1.6cqmin; font-size: max(8.5px, 2.15cqmin); letter-spacing: .05em; gap: .7cqmin; justify-content: center; }
+  .box.sq .opt.nar { flex: .7; }
+  .box.sq .r5 .opt:not(.nar) { flex: 1.15; }
+  .box.sq .sep { flex: 0 0 .3cqmin; align-self: stretch; background: rgba(255,255,255,.25); border-radius: 1px; margin: 0 .4cqmin; }
+  .box.sq .shape { border-width: .4cqmin; } .box.sq .shape.h { width: 6cqmin; height: 3.4cqmin; } .box.sq .shape.v { width: 3.4cqmin; height: 6cqmin; } .box.sq .shape.q { width: 4.6cqmin; height: 4.6cqmin; }
+  .box.sq .opt .shape { transform: none; }
+  .box.sq .sw { width: 5.5cqmin; height: 2.6cqmin; border-radius: .6cqmin; }
+  .box.sq .pair { display: grid; grid-template-columns: 1.25fr 1fr; gap: 2.4cqmin; }
+  .box.sq .note { margin: .6cqmin 0 0; font-size: max(10px, 2.4cqmin); min-height: 1.2em; }
+  .box.sq .r5 .opt:not(.nar) { display: grid; grid-template-rows: 6.6cqmin auto; place-items: center; align-content: center; }
+  .box.sq .gobar { margin-top: .6cqmin; gap: 3cqmin; align-items: center; }
+  .box.sq .gobar .key { width: 24%; padding: 2.2cqmin 0; font-size: max(11px, 2.8cqmin); border-radius: 1.8cqmin; }
+  .box.sq .gobar .link { font-size: max(9px, 2cqmin); padding: 2cqmin 1cqmin; }
 </style>
 </head>
 <body>
@@ -98,17 +118,15 @@
     <button class="key k-blue make" aria-label="Make video" disabled><svg viewBox="0 0 24 24"><path d="M3 6h12v12H3zM16 10l5-3v10l-5-3z"/></svg></button>
   </div>
 
-  <div class="panel pick" hidden><div class="box">
+  <div class="panel pick" hidden><div class="box sq">
     <div class="small lbl">SHAPES · pick one or more</div>
-    <div class="row opts">
+    <div class="row opts r5">
       <button class="opt" data-o="h"><span class="shape h"></span>HORIZONTAL</button>
       <button class="opt" data-o="v"><span class="shape v"></span>VERTICAL</button>
       <button class="opt" data-o="s"><span class="shape q"></span>SQUARE</button>
-    </div>
-    <div class="small lbl">QUALITY</div>
-    <div class="row opts">
-      <button class="opt" data-o="hd">HD</button>
-      <button class="opt" data-o="k4">4K · TV</button>
+      <i class="sep" aria-hidden="true"></i>
+      <button class="opt nar" data-o="hd">HD</button>
+      <button class="opt nar" data-o="k4">4K</button>
     </div>
     <div class="small lbl">BACKGROUND</div>
     <div class="row opts">
@@ -117,16 +135,18 @@
       <button class="opt" data-o="bg-green"><span class="sw sw-green"></span>GREEN SCREEN</button>
       <button class="opt" data-o="bg-picture"><span class="sw sw-pic"></span>PICTURE</button>
     </div>
-    <div class="small lbl">WAVE PLACE</div>
-    <div class="row opts">
-      <button class="opt" data-o="pl-top"><span class="sw sw-pl" style="--y:30%"></span>UP</button>
-      <button class="opt" data-o="pl-mid"><span class="sw sw-pl" style="--y:50%"></span>MIDDLE</button>
-      <button class="opt" data-o="pl-low"><span class="sw sw-pl" style="--y:70%"></span>DOWN</button>
-    </div>
-    <div class="small lbl">EDGE</div>
-    <div class="row opts">
-      <button class="opt" data-o="ac-dark"><span class="sw sw-ac" style="--e:#120014"></span>CLASSIC</button>
-      <button class="opt" data-o="ac-white"><span class="sw sw-ac" style="--e:#fffffa"></span>WHITE ACCENT</button>
+    <div class="pair">
+      <div><div class="small lbl">WAVE PLACE</div>
+        <div class="row opts">
+          <button class="opt nar" data-o="pl-top">UP</button>
+          <button class="opt nar" data-o="pl-mid">MIDDLE</button>
+          <button class="opt nar" data-o="pl-low">DOWN</button>
+        </div></div>
+      <div><div class="small lbl">EDGE</div>
+        <div class="row opts">
+          <button class="opt nar" data-o="ac-dark"><span class="sw sw-ac" style="--e:#120014"></span>CLASSIC</button>
+          <button class="opt nar" data-o="ac-white"><span class="sw sw-ac" style="--e:#fffffa"></span>WHITE</button>
+        </div></div>
     </div>
     <div class="small lbl">EXTRAS</div>
     <div class="row opts">
@@ -136,8 +156,7 @@
       <button class="opt" data-o="rip">RIPPLES</button>
     </div>
     <div class="note qnote"></div>
-    <div class="row"><button class="key k-blue go">MAKE</button><button class="key k-amber cancel">BACK</button></div>
-    <div class="row"><button class="link aboutlink">ABOUT</button></div>
+    <div class="row gobar"><button class="key k-blue go">MAKE</button><button class="key k-amber cancel">BACK</button><button class="link aboutlink">ABOUT</button></div>
   </div></div>
 
   <div class="panel work" hidden><div class="box">
@@ -203,7 +222,7 @@
   const LOOKS = { milkdrop: "M12 2c1 3 4 3 6 2-1 3 0 6 3 7-3 1-4 4-2 7-3-1-6 0-7 3-1-3-4-4-7-3 1-3 0-6-3-7 3-1 4-4 3-7 3 1 6 0 7-2zm0 6a4 4 0 1 0 .01 0z", waves: "M2 12c3-6 5-6 7 0s4 6 6 0 4-6 7 0", bars: "M3 9h2v6H3zM7 5h2v14H7zM11 8h2v8h-2zM15 3h2v18h-2zM19 9h2v6h-2z", ring: "M12 4a8 8 0 1 0 .01 0zm0 3a5 5 0 1 1-.01 0z" };
   const ORDER = ["waves", "rainbow", "bars", "ring", "milkdrop"];
   const NAMES = { waves: "SIMPLE WAVES", rainbow: "COMPLEX WAVES", bars: "BARS", ring: "RING", milkdrop: "MILKDROP" };
-  let look = "waves"; try { look = localStorage.getItem("miw-look") || "waves"; } catch {} if (!ORDER.includes(look)) look = "waves";
+  let look = "waves";   // every launch starts on SIMPLE WAVES
   let nameTimer = 0;
   function showLook() {
     $(".lookico").innerHTML = look === "waves" ? `<path d="${LOOKS.waves}" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>`
@@ -275,7 +294,7 @@
   picTx("readonly", s => s.get("pic")).then(b => b && usePicture(b, false)).then(ok => { if (ok) paintOpts(); }).catch(() => {});
   // options, remembered between visits
   const DEF = { h: true, v: false, s: false, k4: false, hosts: true, mark: true, badge: true, bg: "field", place: "mid", rip: true, accent: "dark" };
-  let opt = Object.assign({}, DEF); try { Object.assign(opt, JSON.parse(localStorage.getItem("miw-opt") || "{}")); } catch {}
+  let opt = Object.assign({}, DEF);   // every launch starts from the same place: the defaults, not the last session
   const saveOpt = () => { try { localStorage.setItem("miw-opt", JSON.stringify(opt)); } catch {} };
   const PL = { top: 1 / 3, mid: .5, low: 2 / 3 }, placeOf = v => typeof v === "number" ? v : PL[v] || .5;
   opt.place = placeOf(opt.place);
