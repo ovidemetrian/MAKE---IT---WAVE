@@ -271,7 +271,8 @@
       for (let k = 0; k <= 6; k++) { const p = k / 6; g.addColorStop(p, col(a * fz(p * F))); } return g; };
     cx.lineWidth = 1.3 * s;
     const dn = lane(.34 * 1.7, 1), up = lane(.34 * 1.7 * .6, -1);
-    for (let k = -160; k <= 160; k++) { const X = k * sq, ex = ox + f * X / .5, ey = hz + f / .5;
+    const K = Math.ceil(.5 * w / (91 * s)) + 160;   // enough lanes to reach the far sides of any shape, so no empty gap opens along the horizon
+    for (let k = -K; k <= K; k++) { const X = k * sq, ex = ox + f * X / .5, ey = hz + f / .5;
       cx.strokeStyle = dn; cx.beginPath(); cx.moveTo(ox, hz); cx.lineTo(ex, ey); cx.stroke();
       cx.strokeStyle = up; cx.beginPath(); cx.moveTo(ox, hz); cx.lineTo(ex, 2 * hz - ey); cx.stroke(); }
     // the cross lines rolling toward you
@@ -286,7 +287,11 @@
     const hk = haze ? 1.45 : 1;   // HAZE: a fuller glow fills the space the lanes leave
     [gd, gu].forEach(g => { g.addColorStop(0, `rgba(225,244,255,${.42 * hk})`); g.addColorStop(.22, `rgba(160,220,255,${.16 * hk})`); g.addColorStop(.6, `rgba(90,170,255,${.05 * hk})`); g.addColorStop(1, "rgba(0,0,0,0)"); });
     cx.fillStyle = gd; cx.fillRect(0, hz, w, d); cx.fillStyle = gu; cx.fillRect(0, hz - d, w, d);
-    cx.save(); cx.shadowColor = "rgba(0,190,255,.6)"; cx.shadowBlur = 16 * s; cx.fillStyle = "#8fe9ff"; cx.fillRect(0, hz - s, w, 2 * s); cx.restore();
+    // where the two hazes meet: one soft, bright glow, so floor and sky melt together far away, with no line or dark band between
+    const m = 30 * s, gm = cx.createLinearGradient(0, hz - m, 0, hz + m);
+    gm.addColorStop(0, "rgba(170,228,255,0)"); gm.addColorStop(.3, "rgba(170,228,255,.55)"); gm.addColorStop(.5, "rgba(205,240,255,.82)");
+    gm.addColorStop(.7, "rgba(170,228,255,.55)"); gm.addColorStop(1, "rgba(170,228,255,0)");
+    cx.fillStyle = gm; cx.fillRect(0, hz - m, w, 2 * m);
   }
 
   // colour along red → yellow → blue, t in 0..1
@@ -387,7 +392,8 @@
     }
     // 0. CLASSIC: a soft dark shadow under each ribbon (EDGE: CLASSIC, WHITE or NONE, on any background)
     if (edge && !white) { cx.strokeStyle = "rgba(10,0,20,.38)"; cx.lineWidth = u * (.03 + st.bass * .02); for (const [p] of rib) cx.stroke(p); }
-    // 1. the soft coloured glow of all three
+    // 1. the soft coloured glow of all three, added as light, so on a bright background (the grid's haze) it never greys it
+    cx.globalCompositeOperation = "lighter";
     for (const [p, c] of rib) { cx.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},${.18 + st.level * .15})`; cx.lineWidth = u * (.022 + st.bass * .02); cx.stroke(p); }
     if (!white) {   // 2. the true red, yellow and blue painted on, on every background (added light would wash them out to white)
       const op = cx.globalCompositeOperation; cx.globalCompositeOperation = "source-over";
