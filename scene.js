@@ -95,8 +95,8 @@
       cx.fillStyle = `rgba(0,0,0,${.28 - st.bass * .08})`; cx.fillRect(0, 0, w, h);
     } else if (bg === "tricolor") {
       // TRICOLOR: Romania's red, yellow and blue as a lava lamp, melting into each other at random;
-      // tap TRICOLOR a second time for FLAG: the blue, yellow and red stripes waving like a flag in the wind
-      if (st.tri === "flag") flag(cx, w, h, t, st); else lava(cx, w, h, t, st);
+      // tap TRICOLOR again for FLAG (the stripes waving slowly like a flag), and again for MELT (the three colours melting into each other)
+      if (st.tri === "flag" || st.tri === "melt") flag(cx, w, h, t, st, st.tri === "melt"); else lava(cx, w, h, t, st);
       cx.globalCompositeOperation = "lighter";
       // 4. twinkling sparks
       for (const s of SPARKS) {
@@ -203,8 +203,9 @@
   // FLAG: Romania's flag (blue at the pole, yellow, red at the fly) waving very slowly in a soft, steady wind. The cloth
   // ripples more toward the free end and the folds catch the light; it doesn't follow the music, it's decoration.
   // Worked out on a small grid like the lava lamp, then smoothed up to full size.
-  const FLAG = [[0, 43, 127], [252, 209, 22], [206, 17, 38]];
-  function flag(cx, w, h, t, st) {
+  const FLAG = [[0, 43, 127], [252, 209, 22], [206, 17, 38]], B1 = .31, B2 = .69;   // the yellow a little wider than a third
+  const sm = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+  function flag(cx, w, h, t, st, melt) {
     const lw = Math.round(w >= h ? 320 : 320 * w / h), lh = Math.round(w >= h ? 320 * h / w : 320);
     let L = st.flagC; if (!L || L.w !== lw || L.h !== lh) {
       const c = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(lw, lh) : Object.assign(document.createElement("canvas"), { width: lw, height: lh });
@@ -214,15 +215,15 @@
     for (let y = 0, k = 0; y < lh; y++) for (let x = 0; x < lw; x++, k += 4) {
       const nx = x / lw, ny = y / lh, reach = .25 + .75 * nx;   // calm at the pole, freer at the fly
       const ph = nx * 9 - t * sp + ny * 2.2, ph2 = nx * 5.3 - t * sp * .63 - ny * 1.4;
-      const amp = .03 * reach;
-      const sx = nx + amp * (Math.sin(ph) + .6 * Math.sin(ph2));   // where on the cloth this point really is
-      // the stripe, with a softened seam so the edges don't stair-step when smoothed up
-      const s = sx * 3, i = Math.max(0, Math.min(2, Math.floor(s))), f = s - Math.floor(s);
-      let c = FLAG[i];
-      if (s > 0 && s < 3 && i < 2 && f > 1 - edge * 3) { const m = (f - (1 - edge * 3)) / (edge * 3), n = FLAG[i + 1]; c = [c[0] + (n[0] - c[0]) * m, c[1] + (n[1] - c[1]) * m, c[2] + (n[2] - c[2]) * m]; }
-      // light and shade from the slope of the folds
-      const slope = Math.cos(ph) + .48 * Math.cos(ph2);
-      const lit = (.74 + .42 * slope * reach) * (.92 + .08 * Math.sin(ny * 3.1 + t * .3));
+      // where on the cloth this point really is. MELT: big slow swirls instead of folds, so the colours flow into each other
+      const sx = melt ? nx + .075 * Math.sin(ny * 2.3 + nx * 1.7 + t * .13) + .05 * Math.sin(ny * 4.1 - nx * 2.2 - t * .09) + .03 * Math.sin(t * .07 + ny * 6)
+                      : nx + .03 * reach * (Math.sin(ph) + .6 * Math.sin(ph2));
+      // blue, a slightly wider yellow, red; FLAG has a crisp (softened) seam, MELT a wide smooth blend
+      const tw = melt ? .22 : edge * 3, k1 = sm((sx - B1) / tw + .5), k2 = sm((sx - B2) / tw + .5), A = FLAG[0], Y = FLAG[1], Rd = FLAG[2];
+      const c = [0, 1, 2].map(q => { const v = A[q] + (Y[q] - A[q]) * k1; return v + (Rd[q] - v) * k2; });
+      // light and shade from the slope of the folds (MELT: only a gentle breathing)
+      const slope = melt ? 0 : Math.cos(ph) + .48 * Math.cos(ph2);
+      const lit = melt ? .9 + .08 * Math.sin(nx * 2.4 + ny * 1.9 + t * .11) : (.74 + .42 * slope * reach) * (.92 + .08 * Math.sin(ny * 3.1 + t * .3));
       const hi = Math.max(0, slope - .9) * 60 * reach;   // a soft shine along the crest of each fold
       d[k] = Math.min(255, c[0] * lit + hi); d[k + 1] = Math.min(255, c[1] * lit + hi); d[k + 2] = Math.min(255, c[2] * lit + hi); d[k + 3] = 255;
     }
@@ -260,8 +261,9 @@
       const r = max * e, c = WAVES[p.k];
       const ring = (rr, col, al) => { cx.strokeStyle = `rgba(${col},${al * .25})`; cx.lineWidth = lw * 4; cx.beginPath(); cx.arc(cxp, cyp, rr, 0, TAU); cx.stroke();   // soft halo
         cx.strokeStyle = `rgba(${col},${al})`; cx.lineWidth = lw; cx.stroke(); };                                                                          // the thin line
-      if (r > u * .03) ring(r * .88, `${c[0]},${c[1]},${c[2]}`, fade * .9);
-      ring(r, "255,255,255", Math.min(1, fade * 1.1));
+      const c2 = WAVES[(p.k + 1) % 3];   // each ring in one of the three colours, its echo in the next
+      if (r > u * .03) ring(r * .88, `${c2[0]},${c2[1]},${c2[2]}`, fade * .8);
+      ring(r, `${Math.min(255, c[0] + 30)},${Math.min(255, c[1] + 30)},${Math.min(255, c[2] + 30)}`, Math.min(1, fade * 1.2));
       if (a < .12) { cx.fillStyle = `rgba(255,255,255,${(1 - a / .12) * .7 * p.s})`; cx.beginPath(); cx.arc(cxp, cyp, u * .006, 0, TAU); cx.fill(); }   // the drop itself
     }
     cx.globalCompositeOperation = op;
@@ -318,7 +320,8 @@
     const amp = h * (.2 + st.level * .06) * (1 + st.kick * .35 + st.bass * .2) * (.5 + .5 * ps);
     const soft = v => L * Math.tanh(v / L), rib = [], edge = st.accent !== "none", white = st.accent === "white";
     for (let k = 0; k < 3; k++) {
-      const c = white || st.bg === "picture" ? WAVES[k] : tint(WAVES[k], st.tintH, .7), ph = t * (1.2 + k * .5) + k * 2.1, sh = (k - 1) * u * .018, path = new Path2D();
+      const c = white || st.bg === "picture" ? WAVES[k] : tint(WAVES[k], st.tintH, .22),   // clearly red, yellow and blue; the speaking host only leans them a little
+         ph = t * (1.2 + k * .5) + k * 2.1, sh = (k - 1) * u * .018, path = new Path2D();
       for (let i = 0; i <= n; i++) {
         const x = i / n * w, j = Math.min(n - 1, i);
         const env = Math.pow(Math.sin(Math.PI * i / n), .6);        // full in the middle, the three ribbons meeting at one point on each edge
@@ -336,14 +339,10 @@
     if (edge && !white) { cx.strokeStyle = "rgba(10,0,20,.38)"; cx.lineWidth = u * (.03 + st.bass * .02); for (const [p] of rib) cx.stroke(p); }
     // 1. the soft coloured glow of all three
     for (const [p, c] of rib) { cx.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},${.18 + st.level * .15})`; cx.lineWidth = u * (.022 + st.bass * .02); cx.stroke(p); }
-    if (!white && st.bg === "picture") {   // CLASSIC over a photo: the true red, yellow and blue painted on (added light would turn them white)
+    if (!white) {   // 2. the true red, yellow and blue painted on, on every background (added light would wash them out to white)
       const op = cx.globalCompositeOperation; cx.globalCompositeOperation = "source-over";
-      for (const [p, c] of rib) { cx.strokeStyle = `rgb(${c[0]},${c[1]},${c[2]})`; cx.lineWidth = u * .007; cx.stroke(p); }
+      for (const [p, c] of rib) { cx.strokeStyle = `rgb(${c[0]},${c[1]},${c[2]})`; cx.lineWidth = u * (.0065 + st.bass * .002); cx.stroke(p); }
       cx.globalCompositeOperation = op; return;
-    }
-    if (!white) {   // 2. bright cores added as light, as always
-      for (const [p, c] of rib) { cx.strokeStyle = `rgba(${Math.min(255, c[0] + 60)},${Math.min(255, c[1] + 60)},${Math.min(255, c[2] + 60)},.95)`; cx.lineWidth = u * .0045; cx.stroke(p); }
-      return;
     }
     // 2. WHITE ACCENT: a bright white edge, then the true red, yellow and blue painted on it
     const op = cx.globalCompositeOperation; cx.globalCompositeOperation = "source-over";
