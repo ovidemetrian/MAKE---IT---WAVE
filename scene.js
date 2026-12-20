@@ -200,8 +200,8 @@
     cx.drawImage(L.c, 0, 0, w, h);
   }
 
-  // FLAG: Romania's flag (blue at the pole, yellow, red at the fly) waving in a steady wind. The cloth ripples more
-  // toward the free end, folds catch the light and fall into shade, and the bass gives it a gust.
+  // FLAG: Romania's flag (blue at the pole, yellow, red at the fly) waving very slowly in a soft, steady wind. The cloth
+  // ripples more toward the free end and the folds catch the light; it doesn't follow the music, it's decoration.
   // Worked out on a small grid like the lava lamp, then smoothed up to full size.
   const FLAG = [[0, 43, 127], [252, 209, 22], [206, 17, 38]];
   function flag(cx, w, h, t, st) {
@@ -210,12 +210,11 @@
       const c = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(lw, lh) : Object.assign(document.createElement("canvas"), { width: lw, height: lh });
       L = st.flagC = { w: lw, h: lh, c, x: c.getContext("2d"), img: null }; L.img = L.x.createImageData(lw, lh);
     }
-    st.gust = (st.gust || 0) * .96 + st.bass * .04;
-    const d = L.img.data, sp = 2.2 + st.gust * 1.5, edge = 1.5 / lw;
+    const d = L.img.data, sp = .45, edge = 1.5 / lw;   // a slow, calm wave: decoration, not following the beat
     for (let y = 0, k = 0; y < lh; y++) for (let x = 0; x < lw; x++, k += 4) {
       const nx = x / lw, ny = y / lh, reach = .25 + .75 * nx;   // calm at the pole, freer at the fly
       const ph = nx * 9 - t * sp + ny * 2.2, ph2 = nx * 5.3 - t * sp * .63 - ny * 1.4;
-      const amp = (.034 + st.gust * .03) * reach;
+      const amp = .03 * reach;
       const sx = nx + amp * (Math.sin(ph) + .6 * Math.sin(ph2));   // where on the cloth this point really is
       // the stripe, with a softened seam so the edges don't stair-step when smoothed up
       const s = sx * 3, i = Math.max(0, Math.min(2, Math.floor(s))), f = s - Math.floor(s);
