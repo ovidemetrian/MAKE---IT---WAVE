@@ -255,7 +255,7 @@
   }
 
   // NEON GRID, from the OVI STYLE kit (backgrounds/neon-grid.js), drawn into the picture so the video has it too:
-  // an endless floor of icy tiles rolling toward you, mirrored as a ceiling, meeting at a glowing horizon.
+  // an endless floor of icy tiles rolling toward you, mirrored as a ceiling, meeting at one clean, glowing horizon line.
   function neonGrid(cx, w, h, t, hz) {
     const s = Math.min(w, h) / 760;   // the kit is drawn for a phone screen; scaled so a video looks the same
     const g0 = cx.createLinearGradient(0, 0, 0, h); g0.addColorStop(0, "#000"); g0.addColorStop(.58, "#02040c"); g0.addColorStop(1, "#000");
@@ -272,11 +272,14 @@
       const Z = 1 + (n - ph) * sq; if (Z <= .05) continue; const y = hz + f / Z; if (y > h + 2 && 2 * hz - y < -2) continue; if (y - hz < .7 * s) break;
       line(0, y, w, y, Math.min(.5, (y - hz) / deep * 1.2));
     }
-    // the horizon glows: pale light where floor and sky meet, and the bright line itself
-    const d = Math.min(deep, 110 * s), dn = cx.createLinearGradient(0, hz, 0, hz + d), up = cx.createLinearGradient(0, hz, 0, hz - d);
-    [dn, up].forEach(g => { g.addColorStop(0, "rgba(225,244,255,.42)"); g.addColorStop(.22, "rgba(160,220,255,.16)"); g.addColorStop(.6, "rgba(90,170,255,.05)"); g.addColorStop(1, "rgba(0,0,0,0)"); });
-    cx.fillStyle = dn; cx.fillRect(0, hz, w, d); cx.fillStyle = up; cx.fillRect(0, hz - d, w, d);
-    cx.save(); cx.shadowColor = "rgba(0,190,255,.6)"; cx.shadowBlur = 16 * s; cx.fillStyle = "#8fe9ff"; cx.fillRect(0, hz - s, w, 2 * s); cx.restore();
+    // the tiles fade away into the dark as they near the horizon, above and below: no crowded lines, no fog,
+    // no starburst in the centre, just clean dark space around the one line
+    const F = deep * .4, cut = deep * .05, fade = cx.createLinearGradient(0, hz - F, 0, hz + F), D = "2,4,12";
+    fade.addColorStop(0, `rgba(${D},0)`); fade.addColorStop(.5 - cut / F / 2 - .18, `rgba(${D},.85)`); fade.addColorStop(.5 - cut / F / 2, `rgba(${D},1)`);
+    fade.addColorStop(.5 + cut / F / 2, `rgba(${D},1)`); fade.addColorStop(.5 + cut / F / 2 + .18, `rgba(${D},.85)`); fade.addColorStop(1, `rgba(${D},0)`);
+    cx.fillStyle = fade; cx.fillRect(0, hz - F, w, 2 * F);
+    // the horizon: one clean, bright line from the left edge to the right, nothing around it
+    cx.save(); cx.shadowColor = "rgba(0,190,255,.55)"; cx.shadowBlur = 6 * s; cx.fillStyle = "#8fe9ff"; cx.fillRect(0, hz - s, w, 2 * s); cx.restore();
   }
 
   // colour along red → yellow → blue, t in 0..1
