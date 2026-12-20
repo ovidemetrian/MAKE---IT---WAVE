@@ -204,6 +204,11 @@
   // ripples more toward the free end and the folds catch the light; it doesn't follow the music, it's decoration.
   // Worked out on a small grid like the lava lamp, then smoothed up to full size.
   const FLAG = [[0, 43, 127], [252, 209, 22], [206, 17, 38]], B1 = .31, B2 = .69;   // the yellow a little wider than a third
+  const MELT = [[0, 0, 43, 127], [.17, 25, 92, 200], [.31, 105, 165, 238], [.41, 236, 226, 168], [.5, 252, 209, 22], [.66, 246, 152, 18], [.83, 226, 72, 28], [1, 206, 17, 38]];
+  function melted(x) { x = Math.max(0, Math.min(1, x));
+    for (let i = 1; i < MELT.length; i++) if (x <= MELT[i][0]) { const a = MELT[i - 1], b = MELT[i], f = (x - a[0]) / (b[0] - a[0]), e = f * f * (3 - 2 * f);
+      return [a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e, a[3] + (b[3] - a[3]) * e]; }
+    return MELT[MELT.length - 1].slice(1); }
   const sm = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
   function flag(cx, w, h, t, st, melt) {
     const lw = Math.round(w >= h ? 320 : 320 * w / h), lh = Math.round(w >= h ? 320 * h / w : 320);
@@ -215,16 +220,21 @@
     for (let y = 0, k = 0; y < lh; y++) for (let x = 0; x < lw; x++, k += 4) {
       const nx = x / lw, ny = y / lh, reach = .25 + .75 * nx;   // calm at the pole, freer at the fly
       const ph = nx * 9 - t * sp + ny * 2.2, ph2 = nx * 5.3 - t * sp * .63 - ny * 1.4;
-      // where on the cloth this point really is. MELT: big slow swirls instead of folds, so the colours flow into each other
-      const sx = melt ? nx + .075 * Math.sin(ny * 2.3 + nx * 1.7 + t * .13) + .05 * Math.sin(ny * 4.1 - nx * 2.2 - t * .09) + .03 * Math.sin(t * .07 + ny * 6)
-                      : nx + .03 * reach * (Math.sin(ph) + .6 * Math.sin(ph2));
-      // blue, a slightly wider yellow, red; FLAG has a crisp (softened) seam, MELT a wide smooth blend
-      const tw = melt ? .22 : edge * 3, k1 = sm((sx - B1) / tw + .5), k2 = sm((sx - B2) / tw + .5), A = FLAG[0], Y = FLAG[1], Rd = FLAG[2];
+      if (melt) {
+        // MELT: one very wide, clean gradient, blue → sky → pale gold → yellow → orange → red (never through muddy olive),
+        // in near-straight lanes that sway very slowly, so the colours keep flowing into each other. No shadows.
+        const sx = nx + .045 * Math.sin(t * .09 + ny * 1.3) + .02 * Math.sin(t * .05 - ny * 2.1);
+        const c = melted(sx), br = 1 + .04 * Math.sin(nx * 2 + t * .07);
+        d[k] = Math.min(255, c[0] * br); d[k + 1] = Math.min(255, c[1] * br); d[k + 2] = Math.min(255, c[2] * br); d[k + 3] = 255; continue;
+      }
+      const sx = nx + .03 * reach * (Math.sin(ph) + .6 * Math.sin(ph2));   // where on the cloth this point really is
+      // blue, a slightly wider yellow, red, with a softened seam so the edges don't stair-step when smoothed up
+      const tw = edge * 3, k1 = sm((sx - B1) / tw + .5), k2 = sm((sx - B2) / tw + .5), A = FLAG[0], Y = FLAG[1], Rd = FLAG[2];
       const c = [0, 1, 2].map(q => { const v = A[q] + (Y[q] - A[q]) * k1; return v + (Rd[q] - v) * k2; });
-      // light and shade from the slope of the folds (MELT: only a gentle breathing)
-      const slope = melt ? 0 : Math.cos(ph) + .48 * Math.cos(ph2);
-      const lit = melt ? .9 + .08 * Math.sin(nx * 2.4 + ny * 1.9 + t * .11) : (.74 + .42 * slope * reach) * (.92 + .08 * Math.sin(ny * 3.1 + t * .3));
-      const hi = Math.max(0, slope - .9) * 60 * reach;   // a soft shine along the crest of each fold
+      // light from the folds: brighter crests, only a light dip in the hollows, never black shadows
+      const slope = Math.cos(ph) + .48 * Math.cos(ph2);
+      const lit = .97 + .1 * slope * reach;
+      const hi = Math.max(0, slope - .9) * 45 * reach;   // a soft shine along the crest of each fold
       d[k] = Math.min(255, c[0] * lit + hi); d[k + 1] = Math.min(255, c[1] * lit + hi); d[k + 2] = Math.min(255, c[2] * lit + hi); d[k + 3] = 255;
     }
     L.x.putImageData(L.img, 0, 0);
