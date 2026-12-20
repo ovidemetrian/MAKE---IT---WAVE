@@ -2,7 +2,7 @@
 // It builds the video frame by frame from the audio file: faster than real time, no sound needed, and if the phone
 // is busy (a call, another app) the work simply freezes and carries on when the phone comes back. Nothing is lost.
 // The video is written straight to the phone's private app storage, so an hour never has to fit in memory.
-importScripts("mp4-muxer.js?v=29", "scene.js?v=29", "edit.js?v=29");
+importScripts("mp4-muxer.js?v=30", "scene.js?v=30", "edit.js?v=30");
 
 // MILKDROP (the Winamp classic, via Butterchurn): load it only when that look is chosen
 let MD = null;
@@ -17,7 +17,7 @@ function milkdrop() {
     get src() { return this._s; } };
   const tex = WebGL2RenderingContext.prototype.texImage2D;
   WebGL2RenderingContext.prototype.texImage2D = function (...a) { for (let i = 0; i < a.length; i++) if (a[i] instanceof self.Image) a[i] = a[i]._b; return tex.apply(this, a); };
-  importScripts("butterchurn.min.js?v=29", "butterchurnPresets.min.js?v=29");
+  importScripts("butterchurn.min.js?v=30", "butterchurnPresets.min.js?v=30");
   const bc = self.butterchurn.default || self.butterchurn, pk = self.butterchurnPresets.default || self.butterchurnPresets;
   const presets = pk.getPresets();
   return (MD = { bc, presets, names: Object.keys(presets) });
@@ -144,7 +144,7 @@ async function render(m) {
       Scene.feed(st, mono, Scene.spectrum(mono, spec), src.rate);
       Scene.draw(cx, W, H, f / FPS, st, m.style);
     }
-    if (m.frame) Scene.frame(cx, W, H);
+    if (m.frame) Scene.frame(cx, W, H, m.frame === 2);
     if (m.mark && Scene.mark) Scene.mark(cx, W, H, st.bg === "green" && !viz);
     const vf = new VideoFrame(cv, { timestamp: Math.round(f * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
     venc.encode(vf, { keyFrame: f % (FPS * 2) === 0 }); vf.close();

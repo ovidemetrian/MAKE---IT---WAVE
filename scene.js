@@ -247,9 +247,9 @@
     cx.drawImage(L.c, 0, 0, w, h);
   }
 
-  // FRAME: a thin plain white border round the whole picture (3 pixels in HD, 6 in 4K), switchable under EXTRAS
-  function frame(cx, w, h) {
-    const p = Math.max(1, Math.round(3 * Math.min(w, h) / 1080));
+  // FRAME: a plain white border round the whole picture: THIN is 3 pixels in HD (6 in 4K), THICK is double that
+  function frame(cx, w, h, thick) {
+    const p = Math.max(1, Math.round((thick ? 6 : 3) * Math.min(w, h) / 1080));
     cx.globalCompositeOperation = "source-over"; cx.fillStyle = "#fff";
     cx.fillRect(0, 0, w, p); cx.fillRect(0, h - p, w, p); cx.fillRect(0, 0, p, h); cx.fillRect(w - p, 0, p, h);
   }
