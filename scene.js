@@ -91,7 +91,7 @@
     const wy = h * pf;
     if (bg === "grid") {
       // NEON GRID (from the OVI STYLE kit): the Director's Desk space, its glowing horizon on the waves' line
-      neonGrid(cx, w, h, t, wy);
+      neonGrid(cx, w, h, t, wy, st.grid === "haze");
     } else if (bg === "green") {
       // GREEN SCREEN: flat broadcast chroma green, nothing else behind the dancers, so it keys out cleanly
       cx.globalCompositeOperation = "source-over"; cx.fillStyle = "#00b140"; cx.fillRect(0, 0, w, h);
@@ -256,30 +256,37 @@
 
   // NEON GRID, from the OVI STYLE kit (backgrounds/neon-grid.js), drawn into the picture so the video has it too:
   // an endless floor of icy tiles rolling toward you, mirrored as a ceiling, meeting at one clean, glowing horizon line.
-  function neonGrid(cx, w, h, t, hz) {
+  // Two ways, a tap apart: GRID, the kit's own look (the lanes crowding into a glowing haze at the horizon),
+  // and HAZE: the lanes melt away into that same soft haze before they reach the horizon, nothing dark in between.
+  function neonGrid(cx, w, h, t, hz, haze) {
     const s = Math.min(w, h) / 760;   // the kit is drawn for a phone screen; scaled so a video looks the same
     const g0 = cx.createLinearGradient(0, 0, 0, h); g0.addColorStop(0, "#000"); g0.addColorStop(.58, "#02040c"); g0.addColorStop(1, "#000");
     cx.globalCompositeOperation = "source-over"; cx.fillStyle = g0; cx.fillRect(0, 0, w, h);
     const ox = w / 2, deep = Math.max(h - hz, hz); if (deep < 8) return;
     const f = deep, sq = 91 * s / deep, ph = (t * 1000 / 2600) % 1;
+    const F = deep * .42, cut = deep * .06, fz = dy => { if (!haze) return 1; const x = Math.max(0, Math.min(1, (Math.abs(dy) - cut) / (F - cut))); return x * x * (3 - 2 * x); };
+    const col = a => `rgba(170,235,255,${Math.min(1, a).toFixed(3)})`;
+    // the lanes toward the vanishing point: in HAZE they fade out along their length as they near the horizon
+    const lane = (a, dir) => { if (!haze) return col(a); const g = cx.createLinearGradient(0, hz, 0, hz + dir * F);
+      for (let k = 0; k <= 6; k++) { const p = k / 6; g.addColorStop(p, col(a * fz(p * F))); } return g; };
     cx.lineWidth = 1.3 * s;
-    const line = (x1, y1, x2, y2, a) => {
-      cx.strokeStyle = `rgba(170,235,255,${Math.min(1, a * 1.7).toFixed(3)})`; cx.beginPath(); cx.moveTo(x1, y1); cx.lineTo(x2, y2); cx.stroke();
-      cx.strokeStyle = `rgba(170,235,255,${Math.min(1, a * 1.7 * .6).toFixed(3)})`; cx.beginPath(); cx.moveTo(x1, 2 * hz - y1); cx.lineTo(x2, 2 * hz - y2); cx.stroke();
-    };
-    for (let k = -160; k <= 160; k++) { const X = k * sq; line(ox, hz, ox + f * X / .5, hz + f / .5, .34); }
+    const dn = lane(.34 * 1.7, 1), up = lane(.34 * 1.7 * .6, -1);
+    for (let k = -160; k <= 160; k++) { const X = k * sq, ex = ox + f * X / .5, ey = hz + f / .5;
+      cx.strokeStyle = dn; cx.beginPath(); cx.moveTo(ox, hz); cx.lineTo(ex, ey); cx.stroke();
+      cx.strokeStyle = up; cx.beginPath(); cx.moveTo(ox, hz); cx.lineTo(ex, 2 * hz - ey); cx.stroke(); }
+    // the cross lines rolling toward you
     for (let n = 0; n < 400; n++) {
       const Z = 1 + (n - ph) * sq; if (Z <= .05) continue; const y = hz + f / Z; if (y > h + 2 && 2 * hz - y < -2) continue; if (y - hz < .7 * s) break;
-      line(0, y, w, y, Math.min(.5, (y - hz) / deep * 1.2));
+      const a = Math.min(.5, (y - hz) / deep * 1.2) * 1.7 * fz(y - hz); if (a < .004) continue;
+      cx.strokeStyle = col(a); cx.beginPath(); cx.moveTo(0, y); cx.lineTo(w, y); cx.stroke();
+      cx.strokeStyle = col(a * .6); cx.beginPath(); cx.moveTo(0, 2 * hz - y); cx.lineTo(w, 2 * hz - y); cx.stroke();
     }
-    // the tiles fade away into the dark as they near the horizon, above and below: no crowded lines, no fog,
-    // no starburst in the centre, just clean dark space around the one line
-    const F = deep * .4, cut = deep * .05, fade = cx.createLinearGradient(0, hz - F, 0, hz + F), D = "2,4,12";
-    fade.addColorStop(0, `rgba(${D},0)`); fade.addColorStop(.5 - cut / F / 2 - .18, `rgba(${D},.85)`); fade.addColorStop(.5 - cut / F / 2, `rgba(${D},1)`);
-    fade.addColorStop(.5 + cut / F / 2, `rgba(${D},1)`); fade.addColorStop(.5 + cut / F / 2 + .18, `rgba(${D},.85)`); fade.addColorStop(1, `rgba(${D},0)`);
-    cx.fillStyle = fade; cx.fillRect(0, hz - F, w, 2 * F);
-    // the horizon: one clean, bright line from the left edge to the right, nothing around it
-    cx.save(); cx.shadowColor = "rgba(0,190,255,.55)"; cx.shadowBlur = 6 * s; cx.fillStyle = "#8fe9ff"; cx.fillRect(0, hz - s, w, 2 * s); cx.restore();
+    // the horizon glows: pale light where floor and sky meet (wider and softer in HAZE), and the bright line itself
+    const d = Math.min(deep, (haze ? 190 : 110) * s), gd = cx.createLinearGradient(0, hz, 0, hz + d), gu = cx.createLinearGradient(0, hz, 0, hz - d);
+    const hk = haze ? 1.45 : 1;   // HAZE: a fuller glow fills the space the lanes leave
+    [gd, gu].forEach(g => { g.addColorStop(0, `rgba(225,244,255,${.42 * hk})`); g.addColorStop(.22, `rgba(160,220,255,${.16 * hk})`); g.addColorStop(.6, `rgba(90,170,255,${.05 * hk})`); g.addColorStop(1, "rgba(0,0,0,0)"); });
+    cx.fillStyle = gd; cx.fillRect(0, hz, w, d); cx.fillStyle = gu; cx.fillRect(0, hz - d, w, d);
+    cx.save(); cx.shadowColor = "rgba(0,190,255,.6)"; cx.shadowBlur = 16 * s; cx.fillStyle = "#8fe9ff"; cx.fillRect(0, hz - s, w, 2 * s); cx.restore();
   }
 
   // colour along red → yellow → blue, t in 0..1
