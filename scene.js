@@ -285,12 +285,12 @@
     // the horizon glows: pale light where floor and sky meet (wider and softer in HAZE), and the bright line itself
     const d = Math.min(deep, (haze ? 190 : 110) * s), gd = cx.createLinearGradient(0, hz, 0, hz + d), gu = cx.createLinearGradient(0, hz, 0, hz - d);
     const hk = haze ? 1.45 : 1;   // HAZE: a fuller glow fills the space the lanes leave
-    [gd, gu].forEach(g => { g.addColorStop(0, `rgba(225,244,255,${.42 * hk})`); g.addColorStop(.22, `rgba(160,220,255,${.16 * hk})`); g.addColorStop(.6, `rgba(90,170,255,${.05 * hk})`); g.addColorStop(1, "rgba(0,0,0,0)"); });
+    [gd, gu].forEach(g => { g.addColorStop(0, `rgba(205,238,255,${.3 * hk})`); g.addColorStop(.22, `rgba(160,220,255,${.16 * hk})`); g.addColorStop(.6, `rgba(90,170,255,${.05 * hk})`); g.addColorStop(1, "rgba(0,0,0,0)"); });
     cx.fillStyle = gd; cx.fillRect(0, hz, w, d); cx.fillStyle = gu; cx.fillRect(0, hz - d, w, d);
     // where the two hazes meet: one soft, bright glow, so floor and sky melt together far away, with no line or dark band between
-    const m = 30 * s, gm = cx.createLinearGradient(0, hz - m, 0, hz + m);
-    gm.addColorStop(0, "rgba(170,228,255,0)"); gm.addColorStop(.3, "rgba(170,228,255,.55)"); gm.addColorStop(.5, "rgba(205,240,255,.82)");
-    gm.addColorStop(.7, "rgba(170,228,255,.55)"); gm.addColorStop(1, "rgba(170,228,255,0)");
+    // a wide, gentle bell of light (no edge anywhere), so nothing reads as a line passing across the picture
+    const m = 80 * s, gm = cx.createLinearGradient(0, hz - m, 0, hz + m);
+    for (let k = 0; k <= 16; k++) { const p = k / 16, z = (p - .5) * 4.2, a = .5 * Math.exp(-z * z / 2); gm.addColorStop(p, `rgba(185,232,255,${a.toFixed(3)})`); }
     cx.fillStyle = gm; cx.fillRect(0, hz - m, w, 2 * m);
   }
 
