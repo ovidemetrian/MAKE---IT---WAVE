@@ -277,8 +277,8 @@
       const ph = t * (1.2 + r * .35) + r * 1.4, sh = (r - (m - 1) / 2) * u * .014, path = new Path2D();
       for (let i = 0; i <= n; i++) {
         const x = i / n * w, j = Math.min(n - 1, i);
-        const env = Math.pow(Math.sin(Math.PI * i / n), .35);       // alive almost to the edges, resting on the line only at the very ends
-        const y = oy + sh + soft((W[(j + r * 7) % n] * (1.6 - r * .18) * amp + Math.sin(i * .09 + ph) * u * .02 * (1 + st.mid * 2)) * env);
+        const env = Math.pow(Math.sin(Math.PI * i / n), .6);        // full in the middle, every ribbon meeting at one point on each edge
+        const y = oy + (sh + soft((at(W, j, r * 7) * (1.6 - r * .18) * amp + Math.sin(i * .09 + ph) * u * .02 * (1 + st.mid * 2)))) * env;
         i ? path.lineTo(x, y) : path.moveTo(x, y);
       }
       rib.push({ path, c, c2, r });
@@ -293,8 +293,8 @@
         col = [c[0] + (c2[0] - c[0]) * b, c[1] + (c2[1] - c[1]) * b, c[2] + (c2[2] - c[2]) * b].map(v => Math.min(255, v + lift) | 0);
         gr.addColorStop(s / 4, `rgba(${col[0]},${col[1]},${col[2]},${a})`); }
       return gr; };
-    const mode = cx.globalCompositeOperation, edge = st.bg === "tricolor" || st.bg === "picture", white = edge && st.accent === "white";
-    // 0. CLASSIC: on the tricolour or a picture, a soft dark shadow under every ribbon keeps it readable
+    const mode = cx.globalCompositeOperation, edge = st.accent !== "none", white = st.accent === "white";
+    // 0. CLASSIC: a soft dark shadow under every ribbon keeps it readable (EDGE: CLASSIC, WHITE or NONE, on any background)
     if (edge && !white) { cx.globalCompositeOperation = "source-over"; cx.strokeStyle = "rgba(10,0,20,.38)"; for (const q of rib) { cx.lineWidth = u * (.045 + st.bass * .03); cx.stroke(q.path); } }
     // 1. the wide soft glow of every ribbon (added light)
     cx.globalCompositeOperation = "lighter";
@@ -308,18 +308,22 @@
     cx.globalCompositeOperation = mode;
   }
 
+  // each ribbon reads the sound's shape from its own offset, stretched to fit instead of wrapping round the end,
+  // so no ribbon ever jumps or kinks (the old step near the right edge)
+  function at(W, j, off) { const n = W.length, x = off + j * (n - 1 - off) / (n - 1), a = x | 0, f = x - a; return W[a] * (1 - f) + W[Math.min(n - 1, a + 1)] * f; }
+
   // SIMPLE WAVES (the first one): three ribbons edge to edge through the middle, red · yellow · blue
   function waves(cx, w, h, t, st, u, oy) {
     const ps = Math.min(oy, h - oy) / (h / 2);                     // 1 in the middle, 2/3 on a third: less room to the edge
     const W = st.wave, n = W.length, g = st.wg || 1, L = h * .4 * ps;   // L: the ribbons never pass 40% of the room to the edge
     const amp = h * (.2 + st.level * .06) * (1 + st.kick * .35 + st.bass * .2) * (.5 + .5 * ps);
-    const soft = v => L * Math.tanh(v / L), rib = [], edge = st.bg === "tricolor" || st.bg === "picture", white = edge && st.accent === "white";
+    const soft = v => L * Math.tanh(v / L), rib = [], edge = st.accent !== "none", white = st.accent === "white";
     for (let k = 0; k < 3; k++) {
       const c = white || st.bg === "picture" ? WAVES[k] : tint(WAVES[k], st.tintH, .7), ph = t * (1.2 + k * .5) + k * 2.1, sh = (k - 1) * u * .018, path = new Path2D();
       for (let i = 0; i <= n; i++) {
         const x = i / n * w, j = Math.min(n - 1, i);
-        const env = Math.pow(Math.sin(Math.PI * i / n), .35);       // alive almost to the edges, resting on the line only at the very ends
-        const y = oy + sh + soft((W[(j + k * 9) % n] * g * (1.6 - k * .35) * amp + Math.sin(i * .09 + ph) * u * .014 * (1 + st.mid * 2)) * env);
+        const env = Math.pow(Math.sin(Math.PI * i / n), .6);        // full in the middle, the three ribbons meeting at one point on each edge
+        const y = oy + (sh + soft(at(W, j, k * 9) * g * (1.6 - k * .35) * amp + Math.sin(i * .09 + ph) * u * .014 * (1 + st.mid * 2))) * env;
         i ? path.lineTo(x, y) : path.moveTo(x, y);
       }
       rib.push([path, c]);
@@ -329,7 +333,7 @@
       for (const [p, c] of rib) { cx.strokeStyle = `rgb(${c[0]},${c[1]},${c[2]})`; cx.lineWidth = u * (.009 + st.bass * .006); cx.stroke(p); }
       return;
     }
-    // 0. CLASSIC: on the tricolour or a picture, a soft dark shadow under each ribbon
+    // 0. CLASSIC: a soft dark shadow under each ribbon (EDGE: CLASSIC, WHITE or NONE, on any background)
     if (edge && !white) { cx.strokeStyle = "rgba(10,0,20,.38)"; cx.lineWidth = u * (.03 + st.bass * .02); for (const [p] of rib) cx.stroke(p); }
     // 1. the soft coloured glow of all three
     for (const [p, c] of rib) { cx.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},${.18 + st.level * .15})`; cx.lineWidth = u * (.022 + st.bass * .02); cx.stroke(p); }
@@ -357,7 +361,7 @@
     for (let i = 0; i < n; i++) {
       const k = i < n / 2 ? n / 2 - 1 - i : i - n / 2;          // bass in the middle, highs to the edges
       const v = B[k], c = tint(tri(i / (n - 1)), st.tintH, .5), x = x0 + i * gap + (gap - bw) / 2, bh = Math.max(u * .006, v * H);
-      if (st.bg === "tricolor" || st.bg === "picture") { if (st.accent === "white") { cx.fillStyle = "rgba(255,255,250,.5)"; cx.fillRect(x - bw * .15, oy - bh - u * .005, bw * 1.3, bh * 2 + u * .01); }
+      if (st.bg !== "green" && st.accent !== "none") { if (st.accent === "white") { cx.fillStyle = "rgba(255,255,250,.5)"; cx.fillRect(x - bw * .15, oy - bh - u * .005, bw * 1.3, bh * 2 + u * .01); }
         else { cx.fillStyle = "rgba(10,0,20,.4)"; cx.fillRect(x - bw * .3, oy - bh - u * .008, bw * 1.6, bh * 2 + u * .016); } }
       const gs = st.bg === "green";
       if (gs) { cx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`; cx.fillRect(x, oy - bh, bw, bh * 2); const py = P[k] * H + u * .014;
@@ -381,7 +385,7 @@
     for (let i = 0; i < n; i++) {
       const k = i < NB ? i : n - 1 - i, a = rot + i / n * TAU - Math.PI / 2, v = B[k], c = tint(tri((Math.sin(a - rot + t * .3) + 1) / 2), st.tintH, .5);
       const ca = Math.cos(a), sa = Math.sin(a), r1 = r0 + u * .012, r2 = r1 + u * .01 + v * L;
-      if (st.bg === "tricolor" || st.bg === "picture") { const wa = st.accent === "white"; cx.strokeStyle = wa ? "rgba(255,255,250,.5)" : "rgba(10,0,20,.4)"; cx.lineWidth = u * (wa ? .016 : .022); cx.beginPath(); cx.moveTo(ox + ca * r1, oy + sa * r1); cx.lineTo(ox + ca * r2, oy + sa * r2); cx.stroke(); }
+      if (st.bg !== "green" && st.accent !== "none") { const wa = st.accent === "white"; cx.strokeStyle = wa ? "rgba(255,255,250,.5)" : "rgba(10,0,20,.4)"; cx.lineWidth = u * (wa ? .016 : .022); cx.beginPath(); cx.moveTo(ox + ca * r1, oy + sa * r1); cx.lineTo(ox + ca * r2, oy + sa * r2); cx.stroke(); }
       if (st.bg === "green") { cx.strokeStyle = `rgb(${c[0]},${c[1]},${c[2]})`; cx.lineWidth = u * .011; cx.beginPath(); cx.moveTo(ox + ca * r1, oy + sa * r1); cx.lineTo(ox + ca * r2, oy + sa * r2); cx.stroke(); }
       else {
       cx.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},.28)`; cx.lineWidth = u * .02; cx.beginPath(); cx.moveTo(ox + ca * r1, oy + sa * r1); cx.lineTo(ox + ca * r2, oy + sa * r2); cx.stroke();
