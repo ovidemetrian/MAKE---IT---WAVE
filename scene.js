@@ -265,7 +265,7 @@
     const ox = w / 2, deep = Math.max(h - hz, hz); if (deep < 8) return;
     const f = deep, sq = 91 * s / deep, ph = (t * 1000 / 2600) % 1;
     const F = deep * .42, cut = deep * .06, fz = dy => { if (!haze) return 1; const x = Math.max(0, Math.min(1, (Math.abs(dy) - cut) / (F - cut))); return x * x * (3 - 2 * x); };
-    const col = a => `rgba(170,235,255,${Math.min(1, a).toFixed(3)})`;
+    const col = a => `rgba(150,195,215,${Math.min(1, a * .62).toFixed(3)})`;   // the lines' colour and strength, matched to Ovi's reference picture
     // the lanes toward the vanishing point: in HAZE they fade out along their length as they near the horizon
     const lane = (a, dir) => { if (!haze) return col(a); const g = cx.createLinearGradient(0, hz, 0, hz + dir * F);
       for (let k = 0; k <= 6; k++) { const p = k / 6; g.addColorStop(p, col(a * fz(p * F))); } return g; };
@@ -293,19 +293,18 @@
     // the cross lines rolling toward you
     for (let n = 0; n < 400; n++) {
       const Z = 1 + (n - ph) * sq; if (Z <= .05) continue; const y = hz + f / Z; if (y > h + 2 && 2 * hz - y < -2) continue; if (y - hz < .7 * s) break;
-      const a = Math.min(.5, (y - hz) / deep * 1.2) * 1.7 * fz(y - hz); if (a < .004) continue;
+      const q = Math.min(1, (y - hz) / (55 * s)), a = Math.min(.5, (y - hz) / deep * 1.2) * 1.7 * fz(y - hz) * q * q; if (a < .004) continue;   // the cross lines thin out into the haze, so no stripes stack up at the horizon
       cx.strokeStyle = col(a); cx.beginPath(); cx.moveTo(0, y); cx.lineTo(w, y); cx.stroke();
       cx.strokeStyle = col(a * .6); cx.beginPath(); cx.moveTo(0, 2 * hz - y); cx.lineTo(w, 2 * hz - y); cx.stroke();
     }
     // the horizon glows: pale light where floor and sky meet (wider and softer in HAZE), and the bright line itself
-    const d = Math.min(deep, (haze ? 190 : 110) * s), gd = cx.createLinearGradient(0, hz, 0, hz + d), gu = cx.createLinearGradient(0, hz, 0, hz - d);
+    const d = Math.min(deep, (haze ? 190 : 70) * s), gd = cx.createLinearGradient(0, hz, 0, hz + d), gu = cx.createLinearGradient(0, hz, 0, hz - d);
     const hk = haze ? 1.45 : 1;   // HAZE: a fuller glow fills the space the lanes leave
     [gd, gu].forEach(g => { g.addColorStop(0, `rgba(225,244,255,${.42 * hk})`); g.addColorStop(.22, `rgba(160,220,255,${.16 * hk})`); g.addColorStop(.6, `rgba(90,170,255,${.05 * hk})`); g.addColorStop(1, "rgba(0,0,0,0)"); });
     cx.fillStyle = gd; cx.fillRect(0, hz, w, d); cx.fillStyle = gu; cx.fillRect(0, hz - d, w, d);
     // where the two hazes meet: one soft, bright glow, so floor and sky melt together far away, with no line or dark band between
-    const m = 42 * s, gm = cx.createLinearGradient(0, hz - m, 0, hz + m);
-    gm.addColorStop(0, "rgba(150,215,245,0)"); gm.addColorStop(.25, "rgba(150,215,245,.6)"); gm.addColorStop(.42, "rgba(165,222,250,.9)"); gm.addColorStop(.5, "rgba(170,225,252,.95)");
-    gm.addColorStop(.58, "rgba(165,222,250,.9)"); gm.addColorStop(.75, "rgba(150,215,245,.6)"); gm.addColorStop(1, "rgba(150,215,245,0)");
+    const m = 70 * s, gm = cx.createLinearGradient(0, hz - m, 0, hz + m);
+    for (let k = 0; k <= 20; k++) { const p = k / 20, z = (p - .5) * 6; gm.addColorStop(p, `rgba(165,222,250,${(.95 * Math.exp(-z * z / 2)).toFixed(3)})`); }   // a smooth bell, no flat edges
     cx.fillStyle = gm; cx.fillRect(0, hz - m, w, 2 * m);
   }
 
