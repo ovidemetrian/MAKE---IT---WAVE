@@ -91,7 +91,7 @@
     const wy = h * pf;
     if (bg === "grid") {
       // NEON GRID (from the OVI STYLE kit): the Director's Desk space, its glowing horizon on the waves' line
-      neonGrid(cx, w, h, t, wy, st.grid === "haze");
+      neonGrid(cx, w, h, t, wy, st.grid === "haze", st);
     } else if (bg === "green") {
       // GREEN SCREEN: flat broadcast chroma green, nothing else behind the dancers, so it keys out cleanly
       cx.globalCompositeOperation = "source-over"; cx.fillStyle = "#00b140"; cx.fillRect(0, 0, w, h);
@@ -258,7 +258,7 @@
   // an endless floor of icy tiles rolling toward you, mirrored as a ceiling, meeting at one clean, glowing horizon line.
   // Two ways, a tap apart: GRID, the kit's own look (the lanes crowding into a glowing haze at the horizon),
   // and HAZE: the lanes melt away into that same soft haze before they reach the horizon, nothing dark in between.
-  function neonGrid(cx, w, h, t, hz, haze) {
+  function neonGrid(cx, w, h, t, hz, haze, st) {
     const s = Math.min(w, h) / 760, lw = Math.min(w, h) / 345;   // tile size from the kit; lines drawn as heavy as the kit's on a phone screen
     const g0 = cx.createLinearGradient(0, 0, 0, h); g0.addColorStop(0, "#000"); g0.addColorStop(.58, "#02040c"); g0.addColorStop(1, "#000");
     cx.globalCompositeOperation = "source-over"; cx.fillStyle = g0; cx.fillRect(0, 0, w, h);
@@ -273,11 +273,23 @@
     const dn = lane(.34 * 1.7, 1), up = lane(.34 * 1.7 * .6, -1);
     // enough lanes to reach right down to the horizon across the whole width, so the floor and sky meet everywhere,
     // with no empty wedges at the sides; drawn as one path per side, so it stays quick
-    const K = Math.min(4000, Math.ceil(w / 2 / sq));
-    const pd = new Path2D(), pu = new Path2D();
-    for (let k = -K; k <= K; k++) { const X = k * sq, ex = ox + f * X / .5, ey = hz + f / .5;
-      pd.moveTo(ox, hz); pd.lineTo(ex, ey); pu.moveTo(ox, hz); pu.lineTo(ex, 2 * hz - ey); }
-    cx.strokeStyle = dn; cx.stroke(pd); cx.strokeStyle = up; cx.stroke(pu);
+    // the lanes never move, so they are drawn once and kept, and each frame only copies them (drawing thousands of lines
+    // every frame froze the phone)
+    const key = w + "x" + h + "@" + Math.round(hz / 6) + (haze ? "h" : "f");   // rebuilt only when the horizon moves a few pixels, so dragging stays smooth
+    let LC = st.laneCache;
+    if (!LC || LC.key !== key) {
+      const c = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(w, h) : Object.assign(document.createElement("canvas"), { width: w, height: h });
+      const lx = c.getContext("2d"); lx.lineWidth = lw;
+      const ldn = haze ? (() => { const g = lx.createLinearGradient(0, hz, 0, hz + F); for (let k = 0; k <= 6; k++) g.addColorStop(k / 6, col(.34 * 1.7 * fz(k / 6 * F))); return g; })() : dn;
+      const lup = haze ? (() => { const g = lx.createLinearGradient(0, hz, 0, hz - F); for (let k = 0; k <= 6; k++) g.addColorStop(k / 6, col(.34 * 1.7 * .6 * fz(k / 6 * F))); return g; })() : up;
+      const K = Math.min(4000, Math.ceil(w / 2 / sq));
+      const pd = new Path2D(), pu = new Path2D();
+      for (let k = -K; k <= K; k++) { const X = k * sq, ex = ox + f * X / .5, ey = hz + f / .5;
+        pd.moveTo(ox, hz); pd.lineTo(ex, ey); pu.moveTo(ox, hz); pu.lineTo(ex, 2 * hz - ey); }
+      lx.strokeStyle = ldn; lx.stroke(pd); lx.strokeStyle = lup; lx.stroke(pu);
+      LC = st.laneCache = { key, c };
+    }
+    cx.drawImage(LC.c, 0, 0);
     // the cross lines rolling toward you
     for (let n = 0; n < 400; n++) {
       const Z = 1 + (n - ph) * sq; if (Z <= .05) continue; const y = hz + f / Z; if (y > h + 2 && 2 * hz - y < -2) continue; if (y - hz < .7 * s) break;
