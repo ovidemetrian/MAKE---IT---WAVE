@@ -17,11 +17,11 @@
   .stage { position: absolute; left: 50%; top: 50%; width: min(100vw, 100dvh); aspect-ratio: 1; transform: translate(-50%, -50%); }
   canvas.view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
   canvas.view[hidden] { display: none; }
-  .keys { position: absolute; left: 0; right: 0; bottom: 6%; display: flex; justify-content: center; gap: 4%; }
-  .key { width: 16%; aspect-ratio: 1; border: 0; border-radius: 22%; color: #fff; display: grid; place-items: center; cursor: pointer; position: relative;
+  .keys { position: absolute; left: 0; right: 0; bottom: 6%; display: flex; justify-content: center; gap: 3%; }
+  .key { width: 14%; aspect-ratio: 1; border: 0; border-radius: 22%; color: #fff; display: grid; place-items: center; cursor: pointer; position: relative;
     box-shadow: 0 .55vmin 0 rgba(0,0,0,.55), 0 .9vmin 2vmin rgba(0,0,0,.5), inset 0 .35vmin 0 rgba(255,255,255,.28), inset 0 -.4vmin 0 rgba(0,0,0,.3);
     transition: transform .06s, box-shadow .06s, filter .2s; }
-  .key svg { width: 46%; height: 46%; fill: #fff; filter: drop-shadow(0 1px 1px rgba(0,0,0,.4)); }
+  .key svg { width: 46%; height: 46%; fill: #fff; overflow: visible; filter: drop-shadow(0 1px 1px rgba(0,0,0,.4)); }
   .key.down { transform: translateY(.5vmin); box-shadow: 0 .05vmin 0 rgba(0,0,0,.55), 0 .3vmin 1vmin rgba(0,0,0,.5), inset 0 .35vmin 0 rgba(255,255,255,.2), inset 0 -.2vmin 0 rgba(0,0,0,.3); }
   .key.on { filter: brightness(1.25) drop-shadow(0 0 2.2vmin rgba(255,220,140,.75)); }
   .key[disabled] { opacity: .35; }
@@ -29,7 +29,7 @@
   .k-amber { background: linear-gradient(var(--amber2), var(--amber1)); }
   .k-blue { background: linear-gradient(#1a3c9c, var(--blue)); }
   .k-mix { background: linear-gradient(135deg, #8e1028, var(--amber1) 50%, #1a3c9c); }
-  .lookname { position: absolute; left: 0; right: 0; bottom: calc(6% + 16% + 2.5%); text-align: center; font: 800 max(11px, 2vmin)/1 Montserrat, Arial, sans-serif; letter-spacing: .3em; color: rgba(255,255,255,.85); text-shadow: 0 1px 4px rgba(0,0,0,.6); transition: opacity .6s; }
+  .lookname { position: absolute; left: 0; right: 0; bottom: calc(6% + 14% + 2.5%); text-align: center; font: 800 max(11px, 2vmin)/1 Montserrat, Arial, sans-serif; letter-spacing: .3em; color: rgba(255,255,255,.85); text-shadow: 0 1px 4px rgba(0,0,0,.6); transition: opacity .6s; }
   /* panels over the picture */
   .panel { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(3,5,15,.55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
   .panel[hidden] { display: none; }
@@ -104,6 +104,12 @@
   .box.sq .gobar { margin-top: .6cqmin; gap: 3cqmin; align-items: center; }
   .box.sq .gobar .key { width: 24%; padding: 2.2cqmin 0; font-size: max(11px, 2.8cqmin); border-radius: 1.8cqmin; }
   .box.sq .gobar .link { font-size: max(9px, 2cqmin); padding: 2cqmin 1cqmin; }
+  /* EDIT SONG: the song's outline with a red START handle and a blue END handle, the fades drawn on it */
+  .editor { place-items: stretch; }
+  .wv { width: 100%; height: 27cqmin; border-radius: 1.6cqmin; background: rgba(0,0,0,.4); border: 1px solid rgba(255,255,255,.22); touch-action: none; cursor: ew-resize; }
+  .box.sq .edbar .key { width: 22%; font-size: max(9.5px, 2.3cqmin); padding: 2cqmin 0; }
+  .box.sq .ednote { font-variant-numeric: tabular-nums; }
+  .edname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -113,6 +119,7 @@
   <div class="lookname"></div>
   <div class="keys">
     <button class="key k-red load" aria-label="Load audio"><svg viewBox="0 0 24 24"><path d="M12 3l5 5h-3.5v6h-3V8H7zM5 17h14v3H5z"/></svg></button>
+    <button class="key k-red edit" aria-label="Edit the song: trim and fade" disabled><svg viewBox="0 0 24 24" style="fill:none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><circle cx="6" cy="6.5" r="2.8"/><circle cx="6" cy="17.5" r="2.8"/><path d="M8.4 8.2L20 18.5M8.4 15.8L20 5.5"/></svg></button>
     <button class="key k-mix look" aria-label="Change the look"><svg class="lookico" viewBox="0 0 24 24"></svg></button>
     <button class="key k-amber play" aria-label="Play or pause" disabled><svg viewBox="0 0 24 24"><path class="ico" d="M8 5l11 7-11 7z"/></svg></button>
     <button class="key k-blue make" aria-label="Make video" disabled><svg viewBox="0 0 24 24"><path d="M3 6h12v12H3zM16 10l5-3v10l-5-3z"/></svg></button>
@@ -159,6 +166,23 @@
     <div class="row gobar"><button class="key k-blue go">MAKE</button><button class="key k-amber cancel">BACK</button><button class="link aboutlink">ABOUT</button></div>
   </div></div>
 
+  <div class="panel editor" hidden><div class="box sq">
+    <div class="small lbl edname">EDIT SONG</div>
+    <canvas class="wv"></canvas>
+    <div class="note ednote">Reading the song…</div>
+    <div class="row opts">
+      <button class="opt nar" data-e="s-">◀ START</button><button class="opt nar" data-e="s+">START ▶</button>
+      <button class="opt" data-e="auto">AUTO TRIM</button>
+      <button class="opt nar" data-e="e-">◀ END</button><button class="opt nar" data-e="e+">END ▶</button>
+    </div>
+    <div class="small lbl">FADE IN</div>
+    <div class="row opts"><button class="opt nar" data-fi="0">OFF</button><button class="opt nar" data-fi="1">1 s</button><button class="opt nar" data-fi="2">2 s</button><button class="opt nar" data-fi="4">4 s</button><button class="opt nar" data-fi="8">8 s</button></div>
+    <div class="small lbl">FADE OUT</div>
+    <div class="row opts"><button class="opt nar" data-fo="0">OFF</button><button class="opt nar" data-fo="3">3 s</button><button class="opt nar" data-fo="5">5 s</button><button class="opt nar" data-fo="8">8 s</button><button class="opt nar" data-fo="12">12 s</button></div>
+    <div class="row gobar edbar"><button class="key k-amber hs">HEAR START</button><button class="key k-amber he">HEAR END</button><button class="key k-blue ss">SAVE SONG</button><button class="key k-red ok">DONE</button></div>
+    <div class="row" style="margin:0"><button class="link edreset">RESET</button></div>
+  </div></div>
+
   <div class="panel work" hidden><div class="box">
     <div class="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="7"/><circle class="arc" cx="50" cy="50" r="44" fill="none" stroke="url(#gr)" stroke-width="7" stroke-linecap="round" stroke-dasharray="276.5" stroke-dashoffset="276.5"/><defs><linearGradient id="gr"><stop offset="0" stop-color="#ff2d3d"/><stop offset=".5" stop-color="#ffd23f"/><stop offset="1" stop-color="#3a7bff"/></linearGradient></defs></svg><div class="pct">0%</div></div>
     <div class="note wnote">Getting ready…</div>
@@ -182,12 +206,13 @@
 <input type="file" class="picker" accept="audio/*,.wav,.mp3,.m4a,.aac,.flac,.ogg" multiple hidden>
 <audio class="player" preload="auto"></audio>
 
-<script src="scene.js?v=17"></script>
+<script src="scene.js?v=18"></script>
+<script src="edit.js?v=18"></script>
 <script>
 (() => {
   const $ = s => document.querySelector(s);
   const view = $(".view"), vx = view.getContext("2d", { alpha: false }), player = $(".player"), picker = $(".picker");
-  let actx = null, an = null, srcNode = null, worker = null, wake = null, outName = "";
+  let actx = null, an = null, srcNode = null, fadeG = null, worker = null, wake = null, outName = "";
   const st = Scene.makeState(), td = new Float32Array(2048), win = new Float32Array(1024), spec = new Float32Array(512);
   const fmt = s => { s = Math.max(0, Math.round(s)); const h = s / 3600 | 0, m = (s % 3600) / 60 | 0, x = s % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); };
 
@@ -197,6 +222,7 @@
   const t0 = performance.now();
   function frame(now) {
     requestAnimationFrame(frame);   // first, so one bad frame can never stop the picture
+    guard(); if (!$(".editor").hidden) drawWave();
     if (an && !player.paused) {
       an.getFloatTimeDomainData(td); win.set(td.subarray(512, 1536));
       Scene.feed(st, win, Scene.spectrum(win, spec), actx.sampleRate);
@@ -210,8 +236,8 @@
     if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
     if (actx.state === "suspended") actx.resume();
     if (srcNode) return;
-    srcNode = actx.createMediaElementSource(player); an = actx.createAnalyser(); an.fftSize = 2048;
-    srcNode.connect(an); an.connect(actx.destination);
+    srcNode = actx.createMediaElementSource(player); an = actx.createAnalyser(); an.fftSize = 2048; fadeG = actx.createGain();
+    srcNode.connect(fadeG); fadeG.connect(an); an.connect(actx.destination);   // the fade gain: the preview fades just like the song will
     if (viz) viz.connectAudio(mdDrive());
   }
   const setPlayIcon = () => { $(".ico").setAttribute("d", player.paused ? "M8 5l11 7-11 7z" : "M6 5h4v14H6zM14 5h4v14h-4z"); $(".play").classList.toggle("on", !player.paused); };
@@ -242,8 +268,8 @@
     if (!viz && !mdLoading) {
       mdLoading = true;
       try {
-        if (!window.butterchurn) await loadScript("butterchurn.min.js?v=17");
-        if (!window.butterchurnPresets) await loadScript("butterchurnPresets.min.js?v=17");
+        if (!window.butterchurn) await loadScript("butterchurn.min.js?v=18");
+        if (!window.butterchurnPresets) await loadScript("butterchurnPresets.min.js?v=18");
         const bc = window.butterchurn.default || window.butterchurn, pk = window.butterchurnPresets.default || window.butterchurnPresets;
         mdPresets = pk.getPresets(); mdNames = Object.keys(mdPresets);
         if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
@@ -259,7 +285,7 @@
   // MilkDrop hears the music through a booster and a limiter, so quiet audio (a podcast) still makes it shake
   let mdIn = null;
   function mdDrive() { if (mdIn) return mdIn; const g = actx.createGain(); g.gain.value = 3; const c = actx.createDynamicsCompressor();
-    c.threshold.value = -24; c.ratio.value = 6; c.attack.value = .003; c.release.value = .15; srcNode.connect(g); g.connect(c); return (mdIn = c); }
+    c.threshold.value = -24; c.ratio.value = 6; c.attack.value = .003; c.release.value = .15; (fadeG || srcNode).connect(g); g.connect(c); return (mdIn = c); }
   // MilkDrop safety: a preset that throws is replaced at once; one that stays black for 4 s while music plays is replaced too;
   // a phone that drops the WebGL picture gets a fresh visualizer
   let mdErr = 0, mdDark = 0, mdCheck = 0, mdGl = null;
@@ -301,12 +327,12 @@
   const shapesOf = () => ["h", "v", "s"].filter(k => opt[k]);
   function paintOpts() {
     st.bg = opt.bg === "picture" && !picBlob ? "field" : opt.bg; st.place = opt.place; st.rip = opt.rip; st.accent = opt.accent;   // no photo on this phone yet: the colour field until one is picked
-    document.querySelectorAll(".opt").forEach(b => { const k = b.dataset.o; b.classList.toggle("on", k === "hd" ? !opt.k4 : k.startsWith("bg-") ? st.bg === k.slice(3) : k.startsWith("ac-") ? opt.accent === k.slice(3) : k.startsWith("pl-") ? Math.abs(placeOf(opt.place) - PL[k.slice(3)]) < .02 : !!opt[k]); });
+    document.querySelectorAll(".opt[data-o]").forEach(b => { const k = b.dataset.o; b.classList.toggle("on", k === "hd" ? !opt.k4 : k.startsWith("bg-") ? st.bg === k.slice(3) : k.startsWith("ac-") ? opt.accent === k.slice(3) : k.startsWith("pl-") ? Math.abs(placeOf(opt.place) - PL[k.slice(3)]) < .02 : !!opt[k]); });
     const n = files.length, sh = shapesOf().length, total = n * sh;
     $(".qnote").textContent = total ? (n > 1 ? n + " files × " : "") + sh + (sh > 1 ? " shapes" : " shape") + " = " + total + (total > 1 ? " videos" : " video") + (opt.k4 ? " in 4K" : "") + (look === "milkdrop" && opt.bg !== "field" ? " · MilkDrop paints its own background" : "") : "Pick at least one shape.";
     $(".go").disabled = !total; badge.hidden = !opt.badge;
   }
-  document.querySelectorAll(".opt").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".opt[data-o]").forEach(b => b.addEventListener("click", () => {
     const k = b.dataset.o;
     if (k === "bg-picture") { $(".picpick").click(); return; }   // pick (or change) the photo; it switches on once one is chosen
     if (k === "hd") opt.k4 = false; else if (k === "k4") opt.k4 = true; else if (k.startsWith("bg-")) opt.bg = k.slice(3); else if (k.startsWith("ac-")) opt.accent = k.slice(3); else if (k.startsWith("pl-")) opt.place = PL[k.slice(3)]; else opt[k] = !opt[k];
@@ -316,60 +342,166 @@
 
   // the queue: load one file or many; the preview plays them in order
   let files = [], cur = 0;
-  function playAt(i) { if (!files.length) return; cur = (i + files.length) % files.length; player.src = URL.createObjectURL(files[cur]); graph(); player.play().catch(() => {});
+  function playAt(i) { if (!files.length) return; cur = (i + files.length) % files.length; player.src = URL.createObjectURL(files[cur]); graph();
+    const e = edits.get(files[cur]); if (e && e.start) player.addEventListener("loadedmetadata", () => { player.currentTime = e.start; }, { once: true });
+    player.play().catch(() => {});
     const n = $(".lookname"); n.textContent = files.length > 1 ? (cur + 1) + " / " + files.length : ""; n.style.opacity = 1; clearTimeout(nameTimer); nameTimer = setTimeout(() => n.style.opacity = 0, 1600); }
   player.addEventListener("ended", () => { if (files.length > 1 && cur < files.length - 1) playAt(cur + 1); });
   $(".load").addEventListener("click", () => picker.click());
   picker.addEventListener("change", () => {
     const f = [...picker.files]; picker.value = ""; if (!f.length) return;
-    files = f; $(".play").disabled = false; $(".make").disabled = false; playAt(0); paintOpts();
+    files = f; edits.clear(); $(".play").disabled = false; $(".make").disabled = false; $(".edit").disabled = false; playAt(0); paintOpts();
   });
   $(".play").addEventListener("click", () => { graph(); player.paused ? player.play().catch(() => {}) : player.pause(); });
   $(".make").addEventListener("click", () => { if (files.length) { paintOpts(); $(".pick").hidden = false; } });
   $(".cancel").addEventListener("click", () => $(".pick").hidden = true);
   $(".go").addEventListener("click", () => run());
 
+  // ── EDIT SONG: trim the start and end, fade in and out. The preview, the videos and SAVE SONG all follow it; the file itself is never changed ──
+  const edits = new Map();   // one edit per loaded file: { start, end, fin, fout } in seconds
+  const editor = $(".editor"), wv = $(".wv"), wx = wv.getContext("2d"), peaksOf = new Map();
+  let edFile = null, edSrc = null, edDur = 0, ed = null, edDrag = null;
+  const fmt1 = s => { s = Math.max(0, s); const m = s / 60 | 0, x = s - m * 60; return m + ":" + (x < 10 ? "0" : "") + x.toFixed(1); };
+  const gainAt = (e, t) => { const len = (e.end ?? 1e9) - e.start, p = t - e.start; return fadeGain(p, len, e.fin, e.fout); };
+  // the preview keeps inside the trim and fades like the finished song
+  function guard() {
+    if (!fadeG || !files.length) return;
+    const e = edits.get(files[cur]);
+    if (!e) { if (fadeG.gain.value !== 1) fadeG.gain.value = 1; return; }
+    const t = player.currentTime;
+    if (!player.paused) {
+      if (t < e.start - .1) player.currentTime = e.start;
+      else if (t >= e.end) { if (files.length > 1 && cur < files.length - 1) playAt(cur + 1); else { player.pause(); player.currentTime = e.start; } return; }
+    }
+    fadeG.gain.setTargetAtTime(gainAt(e, t), actx.currentTime, .02);
+  }
+  player.addEventListener("timeupdate", guard);   // keeps working when the screen is off and frames stop
+  async function sourceOf(f) {
+    let s = isWav(f) ? await openWav(f) : null;
+    if (!s) { const d = await decodeFile(f); s = openDecoded(d.chs, d.rate); }
+    return s;
+  }
+  function keep() {   // remember the edit for this file; back to plain if nothing is changed
+    const plain = ed.start < .01 && ed.end > edDur - .01 && !ed.fin && !ed.fout;
+    if (plain) edits.delete(edFile); else edits.set(edFile, Object.assign({}, ed));
+    paintEd();
+  }
+  function clampEd() {
+    ed.start = Math.max(0, Math.min(ed.start, edDur - 1)); ed.end = Math.max(ed.start + 1, Math.min(ed.end, edDur));
+    const len = ed.end - ed.start; if (ed.fin + ed.fout > len) { const k = len / (ed.fin + ed.fout); ed.fin *= k; ed.fout *= k; }
+  }
+  function paintEd() {
+    if (!ed) return;
+    $(".ednote").textContent = "START " + fmt1(ed.start) + " · END " + fmt1(ed.end) + " · " + fmt1(ed.end - ed.start) + " long";
+    editor.querySelectorAll("[data-fi]").forEach(b => b.classList.toggle("on", Math.abs(+b.dataset.fi - ed.fin) < .05));
+    editor.querySelectorAll("[data-fo]").forEach(b => b.classList.toggle("on", Math.abs(+b.dataset.fo - ed.fout) < .05));
+  }
+  function drawWave() {
+    const r = wv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2), W = Math.round(r.width * d), H = Math.round(r.height * d);
+    if (!W || !H) return;
+    if (wv.width !== W || wv.height !== H) { wv.width = W; wv.height = H; }
+    wx.clearRect(0, 0, W, H);
+    const pk = peaksOf.get(edFile); if (!pk || !ed) return;
+    const X = t => t / edDur * W, mid = H / 2, top = H * .08, amp = H * .42;
+    let mx = .001; for (const v of pk) if (v > mx) mx = v;
+    const g = wx.createLinearGradient(0, 0, W, 0); g.addColorStop(0, "#ff2d3d"); g.addColorStop(.5, "#ffd23f"); g.addColorStop(1, "#3a7bff");
+    wx.fillStyle = g; const bw = W / pk.length;
+    for (let i = 0; i < pk.length; i++) { const t = (i + .5) / pk.length * edDur, h = Math.max(1, pk[i] / mx * amp * Math.sqrt(gainAt(ed, t) || 0)) ;
+      const inside = t >= ed.start && t <= ed.end; wx.globalAlpha = inside ? 1 : .22; wx.fillRect(i * bw, mid - h, Math.max(1, bw - .5), h * 2); }
+    wx.globalAlpha = 1;
+    // the fade curves, drawn like a fader's path
+    const curve = (a, b, col, up) => { if (b - a < .01) return; wx.strokeStyle = col; wx.lineWidth = 2 * d; wx.beginPath();
+      for (let k = 0; k <= 30; k++) { const t = a + (b - a) * k / 30, gg = gainAt(ed, t); const y = H - top - (H - 2 * top) * gg; k ? wx.lineTo(X(t), y) : wx.moveTo(X(t), y); } wx.stroke(); };
+    curve(ed.start, ed.start + ed.fin, "#ffd23f"); curve(ed.end - ed.fout, ed.end, "#ffd23f");
+    // START (red) and END (blue) handles
+    const handle = (t, col) => { const x = X(t); wx.fillStyle = col; wx.fillRect(x - 1.5 * d, 0, 3 * d, H); wx.beginPath(); wx.arc(x, H - 9 * d, 7 * d, 0, 7); wx.fill();
+      wx.strokeStyle = "#fff"; wx.lineWidth = 1.5 * d; wx.stroke(); };
+    handle(ed.start, "#ff2d3d"); handle(ed.end, "#3a7bff");
+    if (files[cur] === edFile && player.src) { wx.fillStyle = "rgba(255,255,255,.9)"; wx.fillRect(X(player.currentTime) - d, 0, 2 * d, H); }
+  }
+  $(".edit").addEventListener("click", async () => {
+    if (!files.length) return;
+    edFile = files[cur]; ed = null; editor.hidden = false;
+    $(".edname").textContent = "EDIT SONG · " + edFile.name.replace(/\.[^.]+$/, "").toUpperCase(); $(".ednote").textContent = "Reading the song…";
+    try {
+      const f = edFile, s = await sourceOf(f); if (edFile !== f) return;
+      edSrc = s; edDur = s.frames / s.rate;
+      if (!peaksOf.has(f)) peaksOf.set(f, await songPeaks(s, 360, d => { if (edFile === f) $(".ednote").textContent = "Reading the song… " + Math.round(d * 100) + "%"; }));
+      ed = Object.assign({ start: 0, end: edDur, fin: 0, fout: 0 }, edits.get(f)); paintEd();
+    } catch { $(".ednote").textContent = "Couldn't read this song. Try a WAV or MP3."; }
+  });
+  const hear = t => { if (files[cur] !== edFile) playAt(files.indexOf(edFile)); graph(); player.currentTime = Math.max(ed.start, t); player.play().catch(() => {}); };
+  wv.addEventListener("pointerdown", e => { if (!ed) return; const r = wv.getBoundingClientRect(), t = (e.clientX - r.left) / r.width * edDur;
+    edDrag = Math.abs(t - ed.start) <= Math.abs(t - ed.end) ? "start" : "end"; wv.setPointerCapture(e.pointerId); move(e); });
+  const move = e => { if (!edDrag) return; const r = wv.getBoundingClientRect(); ed[edDrag] = (e.clientX - r.left) / r.width * edDur; clampEd(); paintEd(); };
+  wv.addEventListener("pointermove", move);
+  const drop = () => { if (!edDrag) return; const which = edDrag; edDrag = null; keep(); hear(which === "start" ? ed.start : ed.end - 5); };   // let go: hear what you just set
+  wv.addEventListener("pointerup", drop); wv.addEventListener("pointercancel", drop);
+  editor.querySelectorAll("[data-e]").forEach(b => b.addEventListener("click", async () => { if (!ed) return; const k = b.dataset.e;
+    if (k === "auto") { $(".ednote").textContent = "Listening for where the music starts and stops…";
+      const edge = await songEdges(edSrc); if (!edge) { $(".ednote").textContent = "It's quiet all through the start, so nothing was cut."; return; }
+      ed.start = edge.start; ed.end = edge.end; clampEd(); keep(); return; }
+    if (k === "s-") ed.start -= .1; if (k === "s+") ed.start += .1; if (k === "e-") ed.end -= .1; if (k === "e+") ed.end += .1;
+    clampEd(); keep(); hear(k[0] === "s" ? ed.start : ed.end - 3); }));
+  editor.querySelectorAll("[data-fi],[data-fo]").forEach(b => b.addEventListener("click", () => { if (!ed) return;
+    if (b.dataset.fi != null) ed.fin = +b.dataset.fi; else ed.fout = +b.dataset.fo; clampEd(); keep(); }));
+  $(".hs").addEventListener("click", () => ed && hear(ed.start));
+  $(".he").addEventListener("click", () => ed && hear(ed.end - 8));
+  $(".edreset").addEventListener("click", () => { if (!ed) return; ed = { start: 0, end: edDur, fin: 0, fout: 0 }; keep(); });
+  $(".ok").addEventListener("click", () => { editor.hidden = true; });
+  $(".ss").addEventListener("click", () => { if (!ed) return; editor.hidden = true;
+    go([{ f: edFile, song: true, out: "out-song.wav", name: edFile.name.replace(/\.[^.]+$/, "") + " - edited.wav" }]); });
+
   // ── making the videos: one job per file per shape, one after another, each in its own fresh worker ──
   const isWav = f => /\.wav$/i.test(f.name) || /wav/i.test(f.type);
   const SHAPE = { h: "horizontal", v: "vertical", s: "square" };
   let halted = false, results = [];
   async function run() {
-    $(".pick").hidden = true; $(".work").hidden = false; player.pause(); halted = false; results = [];
+    const jobs = []; files.forEach((f, fi) => shapesOf().forEach(sh => jobs.push({ f, sh, out: "out-" + fi + "-" + sh + ".mp4",
+      name: f.name.replace(/\.[^.]+$/, "") + " - Make It Wave " + SHAPE[sh] + (opt.k4 ? " 4K" : "") + (opt.bg === "green" && look !== "milkdrop" ? " green screen" : opt.bg === "tricolor" && look !== "milkdrop" ? " tricolor" : st.bg === "picture" && look !== "milkdrop" ? " picture" : "") + ".mp4" })));
+    $(".pick").hidden = true; go(jobs);
+  }
+  async function go(jobs) {
+    const song = jobs.every(j => j.song);
+    $(".work").hidden = false; player.pause(); halted = false; results = [];
     try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {}
     try { if ("wakeLock" in navigator) wake = await navigator.wakeLock.request("screen"); } catch {}
-    if (!window.VideoEncoder || !window.OffscreenCanvas) return fail("This browser can't make video here. Try Chrome on Android, or a computer.");
+    if (!song && (!window.VideoEncoder || !window.OffscreenCanvas)) return fail("This browser can't make video here. Try Chrome on Android, or a computer.");
     const dir = await navigator.storage.getDirectory();
     const old = []; for await (const [name] of dir.entries()) if (/^(out-|render)/.test(name)) old.push(name);   // last batch's working copies
     for (const name of old) try { await dir.removeEntry(name); } catch {}
-    const jobs = []; files.forEach((f, fi) => shapesOf().forEach(sh => jobs.push({ f, sh, out: "out-" + fi + "-" + sh + ".mp4",
-      name: f.name.replace(/\.[^.]+$/, "") + " - Make It Wave " + SHAPE[sh] + (opt.k4 ? " 4K" : "") + (opt.bg === "green" && look !== "milkdrop" ? " green screen" : opt.bg === "tricolor" && look !== "milkdrop" ? " tricolor" : st.bg === "picture" && look !== "milkdrop" ? " picture" : "") + ".mp4" })));
     for (let i = 0; i < jobs.length && !halted; i++) results.push(await job(jobs[i], i, jobs.length));
     try { wake && wake.release(); } catch {} wake = null;
     showDone();
   }
   let decoded = { f: null, chs: null, rate: 0 };
+  async function decodeFile(f) {
+    if (decoded.f === f) return decoded;
+    const buf = await new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 44100).decodeAudioData(await f.arrayBuffer());
+    return (decoded = { f, rate: buf.sampleRate, chs: Array.from({ length: Math.min(2, buf.numberOfChannels) }, (_, c) => buf.getChannelData(c)) });
+  }
   function job(j, i, n) {
     return new Promise(async resolve => {
       const tag = n > 1 ? (i + 1) + " of " + n + " · " : "";
       const show = (done, txt) => { const all = (i + done) / n; $(".arc").style.strokeDashoffset = 276.5 * (1 - all); $(".pct").textContent = Math.floor(all * 100) + "%"; if (txt) $(".wnote").textContent = tag + txt; };
       show(0, "Getting ready…");
       let note = "";
-      worker = new Worker("render.js?v=17");
-      const finish = r => { try { worker.terminate(); } catch {} worker = null; resolve(Object.assign({ name: j.name, out: j.out, note }, r)); };
+      worker = new Worker("render.js?v=18");
+      const finish = r => { try { worker.terminate(); } catch {} worker = null; resolve(Object.assign({ name: j.name, out: j.out, song: !!j.song, note }, r)); };
       worker.onerror = e => finish({ error: e.message || "Something went wrong." });
       worker.onmessage = e => { const m = e.data;
-        if (m.type === "start") { if (m.wanted4k && !m.k4) note = "4K isn't available on this phone, so this one is HD."; show(0, "Making " + fmt(m.duration) + " " + SHAPE[j.sh] + (m.k4 ? " 4K" : "") + "…"); }
+        if (m.type === "start" && j.song) show(0, "Saving the song, " + fmt(m.duration) + "…");
+        else if (m.type === "start") { if (m.wanted4k && !m.k4) note = "4K isn't available on this phone, so this one is HD."; show(0, "Making " + fmt(m.duration) + " " + SHAPE[j.sh] + (m.k4 ? " 4K" : "") + "…"); }
         if (m.type === "progress") show(m.done, fmt(m.eta) + " left · " + m.speed.toFixed(1) + "× real time");
         if (m.type === "done" || m.type === "stopped") finish({ size: m.size, seconds: m.seconds, stopped: m.type === "stopped" });
         if (m.type === "error") finish({ error: m.message }); };
-      const msg = { type: "render", shape: j.sh, k4: opt.k4, hosts: opt.hosts, mark: opt.mark, style: look, bg: st.bg, place: opt.place, rip: opt.rip, accent: opt.accent, out: j.out };
+      const msg = { type: j.song ? "song" : "render", edit: edits.get(j.f) || null, shape: j.sh, k4: opt.k4, hosts: opt.hosts, mark: opt.mark, style: look, bg: st.bg, place: opt.place, rip: opt.rip, accent: opt.accent, out: j.out };
       if (st.bg === "picture" && picBlob) try { msg.pic = await createImageBitmap(picBlob); } catch {}
       if (isWav(j.f)) worker.postMessage(Object.assign(msg, { wav: true, file: j.f }));
       else {
         try {
-          if (decoded.f !== j.f) { show(0, "Reading the sound…");
-            const buf = await new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 44100).decodeAudioData(await j.f.arrayBuffer());
-            decoded = { f: j.f, rate: buf.sampleRate, chs: Array.from({ length: Math.min(2, buf.numberOfChannels) }, (_, c) => buf.getChannelData(c)) }; }
+          if (decoded.f !== j.f) show(0, "Reading the sound…");
+          await decodeFile(j.f);
           worker.postMessage(Object.assign(msg, { wav: false, channels: decoded.chs, rate: decoded.rate }));
         } catch { finish({ error: "Couldn't read this audio file. For long podcasts, use the WAV download." }); }
       }
@@ -378,7 +510,8 @@
   function showDone() {
     $(".work").hidden = true; $(".done").hidden = false;
     const ok = results.filter(r => !r.error), box = $(".outs"); box.innerHTML = "";
-    $(".dnote").textContent = !results.length ? "Nothing was made." : ok.length === results.length ? (ok.length > 1 ? "All " + ok.length + " videos are ready." : "Your video is ready.") : ok.length + " of " + results.length + " videos made.";
+    const w = results.length && results.every(r => r.song) ? "song" : "video";
+    $(".dnote").textContent = !results.length ? "Nothing was made." : ok.length === results.length ? (ok.length > 1 ? "All " + ok.length + " " + w + "s are ready." : "Your " + w + " is ready.") : ok.length + " of " + results.length + " " + w + "s made.";
     results.forEach(r => { const row = document.createElement("div"); row.className = "out";
       row.innerHTML = `<span class="nm"></span><span class="sz"></span>`; row.querySelector(".nm").textContent = r.name;
       row.querySelector(".sz").textContent = r.error ? "" : (r.size / 1048576).toFixed(0) + " MB" + (r.stopped ? " (stopped early)" : "");
@@ -397,13 +530,13 @@
     if (navigator.serviceWorker && navigator.serviceWorker.controller) {
       for (const r of list) { const a = document.createElement("a"); a.href = "save/" + encodeURIComponent(r.out) + "?n=" + encodeURIComponent(r.name);   // no download attribute: Chrome cancels that route; the file name comes from the service worker
         document.body.append(a); a.click(); a.remove(); await new Promise(z => setTimeout(z, 800)); }
-      $(".dnote").textContent = list.length > 1 ? "Saving " + list.length + " videos to Downloads…" : "Saving to Downloads…";
+      $(".dnote").textContent = list.length > 1 ? "Saving " + list.length + " files to Downloads…" : "Saving to Downloads…";
       return;
     }
     // first visit, before the service worker is in charge: the old way
     try {
       const dir = await navigator.storage.getDirectory();
-      for (const r of list) { const f = new File([await (await dir.getFileHandle(r.out)).getFile()], r.name, { type: "video/mp4" });
+      for (const r of list) { const f = new File([await (await dir.getFileHandle(r.out)).getFile()], r.name, { type: /\.wav$/.test(r.out) ? "audio/wav" : "video/mp4" });
         const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 600000); await new Promise(z => setTimeout(z, 400)); }
     } catch { $(".dnote").textContent = "That video isn't there any more. Make it again."; }
   }
@@ -428,9 +561,9 @@
   badge.addEventListener("pointermove", e => { if (!drag) return; if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) drag.m = moved = true; if (drag.m) { badge.style.left = e.clientX - drag.dx + "px"; badge.style.top = e.clientY - drag.dy + "px"; } });
   badge.addEventListener("pointerup", () => { const tap = drag && !drag.m; drag = null; if (tap) about.hidden = false; });
   about.innerHTML = `<button class="key k-amber close" style="width:56px;aspect-ratio:1" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="#fff" stroke-width="3"/></svg></button>
-    <h1>MAKE IT WAVE</h1><div class="small">version 17</div><div class="small">Audio in, dancing waves out.</div>
+    <h1>MAKE IT WAVE</h1><div class="small">version 18</div><div class="small">Audio in, dancing waves out.</div>
     <h2>WHAT IT IS</h2><p>A small video maker. Load any audio, a song or a NotebookLM podcast, and it makes a video for every screen, of dancing waves in red, yellow and blue over an ever-changing amber-to-navy colour field, with slow rays and twinkling sparks. No words on screen, so the video is ready for your own editing.</p>
-    <h2>HOW TO USE IT</h2><ul><li><b>Red key:</b> load audio. It starts playing so you can watch the waves.</li><li><b>Three-colour key:</b> change the look: Simple Waves (three ribbons), Complex Waves (six rainbow ribbons, bigger), Bars (a bouncing equalizer), Ring, or MilkDrop, the Winamp classic: colourful fractal shapes that melt into a new random preset every 25 seconds. The video uses the look you see.</li><li><b>Amber key:</b> play or pause.</li><li><b>Red key:</b> you can load several files at once; they play in order and become one video each.</li><li><b>Blue key:</b> make the videos. Pick the shapes (horizontal for YouTube and TV, vertical for Shorts and Reels, square for Instagram, or all three), HD or 4K for the big screen, and the extras below. Then MAKE.</li><li>When they're done, tap <b>SAVE</b> on each one, or <b>SAVE ALL</b>.</li></ul>
+    <h2>HOW TO USE IT</h2><ul><li><b>Red key:</b> load audio. It starts playing so you can watch the waves.</li><li><b>Three-colour key:</b> change the look: Simple Waves (three ribbons), Complex Waves (six rainbow ribbons, bigger), Bars (a bouncing equalizer), Ring, or MilkDrop, the Winamp classic: colourful fractal shapes that melt into a new random preset every 25 seconds. The video uses the look you see.</li><li><b>Amber key:</b> play or pause.</li><li><b>Red key:</b> you can load several files at once; they play in order and become one video each.</li><li><b>Scissors key:</b> edit the song before it becomes a video. Drag the red START line and the blue END line on the song's outline (the nearest one follows your finger), nudge them with ◀ ▶, or tap AUTO TRIM to cut the silence at both ends. Choose a FADE IN and a FADE OUT. HEAR START and HEAR END play the edges so you can check them. The preview, the videos and SAVE SONG all use the edit; SAVE SONG gives you the fixed song alone as a WAV. RESET puts the song back as it was. The original file is never changed.</li><li><b>Blue key:</b> make the videos. Pick the shapes (horizontal for YouTube and TV, vertical for Shorts and Reels, square for Instagram, or all three), HD or 4K for the big screen, and the extras below. Then MAKE.</li><li>When they're done, tap <b>SAVE</b> on each one, or <b>SAVE ALL</b>.</li></ul>
     <h2>THE EXTRAS</h2><ul><li><b>TWO HOSTS:</b> a NotebookLM podcast has two voices. The picture leans amber when one speaks and blue when the other does, so viewers can see the conversation pass back and forth. It goes by voice pitch, so it's approximate.</li><li><b>BACKGROUND:</b> the warm-to-cool <b>colour field</b>; the <b>TRICOLOR</b>, Romania's red, yellow and blue as a lava lamp, melting into each other at random; or <b>GREEN SCREEN</b>, flat chroma green with nothing but the dancers on it, to key out and lay over your own video in any editor. The background also changes the live preview.</li><li><b>MADE BY OVI:</b> a small signature in the bottom-right corner of the video. Switch it off for a clean picture.</li><li><b>EDGE:</b> on the tricolor or a picture, <b>CLASSIC</b> puts a soft dark shadow under the waves; <b>WHITE ACCENT</b> gives them a bright white rim instead, like neon tubes.</li><li><b>RIPPLES:</b> thin rings spreading from the centre like a drop in water, one on each kick drum, with a slow sonar ping when the music is quiet. Switch them off for a calmer picture.</li><li><b>MOVE THE WAVE:</b> drag up or down on the picture to put the waves anywhere, so they don't cover what matters in your photo; UP, MIDDLE and DOWN in the make panel are quick presets. The video uses the same spot.</li><li><b>Clean screen:</b> tap anywhere on the picture to hide the keys; tap again to bring them back.</li><li><b>BADGE:</b> the glowing badge in the app, reading MADE BY OVI, then sliding over to OVI STYLE 🫴 and back. Drag it anywhere, tap it for this page, or switch it off. ABOUT in the make panel still opens this page.</li></ul>
     <h2>HOW IT'S MADE</h2><p>The video isn't filmed off the screen. It's built frame by frame from the sound file, in the background, usually faster than real time, and written straight into the phone's storage. The sound doesn't need to play, the screen can do other things, and a phone call only pauses it. Long podcasts: use NotebookLM's WAV download. It's read piece by piece, so an hour never has to fit in memory.</p>
     <p class="small">If the phone closes the app completely (very low memory), the video stops there, so plug in the charger for long ones.</p>

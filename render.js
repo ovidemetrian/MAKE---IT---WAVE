@@ -2,7 +2,7 @@
 // It builds the video frame by frame from the audio file: faster than real time, no sound needed, and if the phone
 // is busy (a call, another app) the work simply freezes and carries on when the phone comes back. Nothing is lost.
 // The video is written straight to the phone's private app storage, so an hour never has to fit in memory.
-importScripts("mp4-muxer.js?v=17", "scene.js?v=17");
+importScripts("mp4-muxer.js?v=18", "scene.js?v=18", "edit.js?v=18");
 
 // MILKDROP (the Winamp classic, via Butterchurn): load it only when that look is chosen
 let MD = null;
@@ -17,7 +17,7 @@ function milkdrop() {
     get src() { return this._s; } };
   const tex = WebGL2RenderingContext.prototype.texImage2D;
   WebGL2RenderingContext.prototype.texImage2D = function (...a) { for (let i = 0; i < a.length; i++) if (a[i] instanceof self.Image) a[i] = a[i]._b; return tex.apply(this, a); };
-  importScripts("butterchurn.min.js?v=17", "butterchurnPresets.min.js?v=17");
+  importScripts("butterchurn.min.js?v=18", "butterchurnPresets.min.js?v=18");
   const bc = self.butterchurn.default || self.butterchurn, pk = self.butterchurnPresets.default || self.butterchurnPresets;
   const presets = pk.getPresets();
   return (MD = { bc, presets, names: Object.keys(presets) });
@@ -29,56 +29,14 @@ let stop = false;
 onmessage = async e => {
   const m = e.data;
   if (m.type === "stop") { stop = true; return; }
+  if (m.type === "song") { stop = false; try { await song(m); } catch (err) { postMessage({ type: "error", message: String(err && err.message || err) }); } return; }
   if (m.type !== "render") return;
   stop = false;
   try { await render(m); }
   catch (err) { postMessage({ type: "error", message: String(err && err.message || err) }); }
 };
 
-// ── audio sources: a WAV is read piece by piece from the file; anything else arrives already decoded ──
-async function openWav(file) {
-  const head = new DataView(await file.slice(0, Math.min(file.size, 1 << 16)).arrayBuffer());
-  const tag = o => String.fromCharCode(head.getUint8(o), head.getUint8(o + 1), head.getUint8(o + 2), head.getUint8(o + 3));
-  if (tag(0) !== "RIFF" || tag(8) !== "WAVE") return null;
-  let o = 12, fmt = null, data = null;
-  while (o + 8 <= head.byteLength) {
-    const id = tag(o), size = head.getUint32(o + 4, true);
-    if (id === "fmt ") {
-      let f = head.getUint16(o + 8, true); const ch = head.getUint16(o + 10, true), rate = head.getUint32(o + 12, true), bits = head.getUint16(o + 22, true);
-      if (f === 0xFFFE && size >= 40) f = head.getUint16(o + 32, true);   // WAVE_FORMAT_EXTENSIBLE
-      fmt = { f, ch, rate, bits };
-    } else if (id === "data") { data = { off: o + 8, size: Math.min(size || file.size, file.size - o - 8) }; break; }
-    o += 8 + size + (size & 1);
-  }
-  if (!fmt || !data || !(fmt.f === 1 || fmt.f === 3) || ![16, 24, 32].includes(fmt.bits)) return null;
-  const bpf = fmt.ch * fmt.bits / 8, frames = Math.floor(data.size / bpf);
-  return {
-    rate: fmt.rate, channels: Math.min(2, fmt.ch), frames,
-    async read(start, count) {   // → array of Float32Array per channel (max 2)
-      start = Math.max(0, start); count = Math.max(0, Math.min(count, frames - start));
-      const out = Array.from({ length: Math.min(2, fmt.ch) }, () => new Float32Array(count));
-      if (!count) return out;
-      const buf = new DataView(await file.slice(data.off + start * bpf, data.off + (start + count) * bpf).arrayBuffer());
-      const bps = fmt.bits / 8;
-      for (let i = 0; i < count; i++) for (let c = 0; c < out.length; c++) {
-        const p = i * bpf + c * bps; let v;
-        if (fmt.f === 3) v = buf.getFloat32(p, true);
-        else if (fmt.bits === 16) v = buf.getInt16(p, true) / 32768;
-        else if (fmt.bits === 24) { let x = buf.getUint8(p) | buf.getUint8(p + 1) << 8 | buf.getInt8(p + 2) << 16; v = x / 8388608; }
-        else v = buf.getInt32(p, true) / 2147483648;
-        out[c][i] = v;
-      }
-      return out;
-    }
-  };
-}
-function openDecoded(chs, rate) {
-  const frames = chs[0].length;
-  return { rate, channels: chs.length, frames, async read(start, count) {
-    start = Math.max(0, start); count = Math.max(0, Math.min(count, frames - start));
-    return chs.map(c => c.subarray(start, start + count));
-  } };
-}
+// ── audio sources (openWav, openDecoded) and the song edit (trim, fades) live in edit.js, shared with the page ──
 
 // simple linear resampler, only used when the phone's encoder needs a different sample rate
 function resample(chs, from, to) {
@@ -89,8 +47,19 @@ function resample(chs, from, to) {
 
 async function pick(list, test) { for (const c of list) { try { const r = await test(c); if (r && r.supported) return c; } catch {} } return null; }
 
+// SAVE SONG: the edited song alone, as a WAV, no picture
+async function song(m) {
+  const src = editedSource(m.wav ? await openWav(m.file) : openDecoded(m.channels, m.rate), m.edit);
+  if (!src) throw new Error("This WAV type isn't supported. Try another file.");
+  const t0 = Date.now(), dur = src.frames / src.rate; let last = 0;
+  postMessage({ type: "start", duration: dur });
+  const size = await writeWav(src, m.out, d => { const now = Date.now(); if (now - last < 300) return; last = now; const el = (now - t0) / 1000;
+    postMessage({ type: "progress", done: d, speed: d * dur / Math.max(el, .001), eta: el / Math.max(d, 1e-6) - el }); }, () => stop);
+  postMessage({ type: stop ? "stopped" : "done", size, seconds: (Date.now() - t0) / 1000 });
+}
+
 async function render(m) {
-  const src = m.wav ? await openWav(m.file) : openDecoded(m.channels, m.rate);
+  const src = editedSource(m.wav ? await openWav(m.file) : openDecoded(m.channels, m.rate), m.edit);   // trimmed and faded, if the song was edited
   if (!src) throw new Error("This WAV type isn't supported. Try another file.");
   // the shape: horizontal (YouTube, TV), vertical (Shorts, Reels) or square (Instagram); HD or 4K
   const dur = src.frames / src.rate, total = Math.ceil(dur * FPS);

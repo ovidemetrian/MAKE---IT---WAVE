@@ -5,6 +5,7 @@
 Live: https://ovidemetrian.github.io/MAKE---IT---WAVE/ · installable from the phone's home screen (PWA).
 
 ## How it works
+- **Edit the song first (scissors key):** drag the red START and blue END lines on the song's outline, nudge them with ◀ ▶, or AUTO TRIM the silence at both ends; pick a FADE IN and FADE OUT; HEAR START / HEAR END to check. The preview and every video follow the edit, and **SAVE SONG** gives you the fixed song alone as a WAV. The original file is never changed.
 - **Looks:** Simple Waves (three ribbons), Complex Waves (six rainbow ribbons, bigger), Bars (bouncing equalizer), Ring, and **MilkDrop**, the Winamp classic, with a random preset every 25 seconds.
 - **Red key:** load one audio file or many (they play in order) · **Amber key:** play / pause · **Blue key:** make the videos.
 - **Every screen in one tap:** horizontal (YouTube, TV), vertical (Shorts, Reels), square (Instagram), any or all, each laid out for its own shape. **HD or 4K** for the big screen.
@@ -21,7 +22,7 @@ Live: https://ovidemetrian.github.io/MAKE---IT---WAVE/ · installable from the p
 - H.264 + AAC MP4 where the phone supports it (VP9 / Opus as fallback). About 1.2 GB for an hour.
 
 ## Files
-`index.html` (player and controls) · `scene.js` (the picture) · `render.js` (the video engine) · `mp4-muxer.js` (MP4 writer, MIT, by Vanilagy) · `butterchurn.min.js` + `butterchurnPresets.min.js` (the MilkDrop look: Butterchurn by Jordan Berg, MIT, a web version of Ryan Geiss's MilkDrop; presets by their original authors) · `sw.js` · `manifest.webmanifest` · icons.
+`index.html` (player and controls) · `scene.js` (the picture) · `render.js` (the video engine) · `edit.js` (song tools: trim, fades, auto trim, WAV writer) · `mp4-muxer.js` (MP4 writer, MIT, by Vanilagy) · `butterchurn.min.js` + `butterchurnPresets.min.js` (the MilkDrop look: Butterchurn by Jordan Berg, MIT, a web version of Ryan Geiss's MilkDrop; presets by their original authors) · `sw.js` · `manifest.webmanifest` · icons.
 
 ---
 **MADE BY OVI** · Design by Ovi Demetrian · built with Claude

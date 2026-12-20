@@ -1,7 +1,7 @@
 // Make It Wave: offline shell. Every file comes fresh from GitHub when online (no stale mix of old and new files);
 // the saved copy is only for offline.
-const CACHE = "make-it-wave-v18";
-const SHELL = ["./", "./index.html", "./scene.js?v=17", "./render.js?v=17", "./mp4-muxer.js?v=17", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png", "./butterchurn.min.js?v=17", "./butterchurnPresets.min.js?v=17"];
+const CACHE = "make-it-wave-v19";
+const SHELL = ["./", "./index.html", "./scene.js?v=18", "./render.js?v=18", "./edit.js?v=18", "./mp4-muxer.js?v=18", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png", "./butterchurn.min.js?v=18", "./butterchurnPresets.min.js?v=18"];
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", e => {
@@ -12,14 +12,14 @@ self.addEventListener("fetch", e => {
     e.respondWith((async () => {
       try {
         const out = decodeURIComponent(u.pathname.split("/save/").pop());
-        if (!/^out-[\w-]+\.mp4$/.test(out)) return new Response("Not found", { status: 404 });
+        if (!/^out-[\w-]+\.(mp4|wav)$/.test(out)) return new Response("Not found", { status: 404 });
         const name = u.searchParams.get("n") || out;
         const file = await (await (await navigator.storage.getDirectory()).getFileHandle(out)).getFile();
         return new Response(file, { headers: {
-          "Content-Type": "video/mp4",
+          "Content-Type": out.endsWith(".wav") ? "audio/wav" : "video/mp4",
           "Content-Length": String(file.size),
           "Content-Disposition": "attachment; filename=\"" + name.replace(/[^\x20-\x7e]|"/g, "_") + "\"; filename*=UTF-8''" + encodeURIComponent(name) } });
-      } catch { return new Response("That video isn't there any more. Make it again.", { status: 404 }); }
+      } catch { return new Response("That file isn't there any more. Make it again.", { status: 404 }); }
     })());
     return;
   }
