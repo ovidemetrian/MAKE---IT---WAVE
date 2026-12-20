@@ -85,7 +85,14 @@
     const H = st.hostsOn ? st.host : .5;
     const u = Math.min(w, h), drift = t * .05;
     const bg = st.bg || "field", ox = w / 2, oy = h / 2;
-    if (bg === "green") {
+    // WAVE PLACE: the line the waves dance on: the middle, or the top or bottom third, so a picture behind stays visible
+    // (a number is a spot dragged by hand: a share of the height, kept between 20% and 80%)
+    const pf = typeof st.place === "number" ? Math.min(.8, Math.max(.2, st.place)) : st.place === "top" ? 1 / 3 : st.place === "low" ? 2 / 3 : .5;
+    const wy = h * pf;
+    if (bg === "grid") {
+      // NEON GRID (from the OVI STYLE kit): the Director's Desk space, its glowing horizon on the waves' line
+      neonGrid(cx, w, h, t, wy);
+    } else if (bg === "green") {
       // GREEN SCREEN: flat broadcast chroma green, nothing else behind the dancers, so it keys out cleanly
       cx.globalCompositeOperation = "source-over"; cx.fillStyle = "#00b140"; cx.fillRect(0, 0, w, h);
     } else if (bg === "picture" && st.pic) {
@@ -154,10 +161,6 @@
     }
     st.tintH = bg === "green" ? .5 : H;      // green screen keeps the pure red, yellow and blue
     if (st.rip && bg !== "green") ripples(cx, w, h, t, st, u);
-    // WAVE PLACE: the line the waves dance on: the middle, or the top or bottom third, so a picture behind stays visible
-    // (a number is a spot dragged by hand: a share of the height, kept between 20% and 80%)
-    const pf = typeof st.place === "number" ? Math.min(.8, Math.max(.2, st.place)) : st.place === "top" ? 1 / 3 : st.place === "low" ? 2 / 3 : .5;
-    const wy = h * pf;
     if (style === "bars") bars(cx, w, h, t, st, u, wy);
     else if (style === "ring") ring(cx, w, h, t, st, u, ox, oy);
     else if (style === "rainbow") rainbowWaves(cx, w, h, t, st, u, wy);
@@ -249,6 +252,31 @@
     const p = Math.max(1, Math.round(3 * Math.min(w, h) / 1080));
     cx.globalCompositeOperation = "source-over"; cx.fillStyle = "#fff";
     cx.fillRect(0, 0, w, p); cx.fillRect(0, h - p, w, p); cx.fillRect(0, 0, p, h); cx.fillRect(w - p, 0, p, h);
+  }
+
+  // NEON GRID, from the OVI STYLE kit (backgrounds/neon-grid.js), drawn into the picture so the video has it too:
+  // an endless floor of icy tiles rolling toward you, mirrored as a ceiling, meeting at a glowing horizon.
+  function neonGrid(cx, w, h, t, hz) {
+    const s = Math.min(w, h) / 760;   // the kit is drawn for a phone screen; scaled so a video looks the same
+    const g0 = cx.createLinearGradient(0, 0, 0, h); g0.addColorStop(0, "#000"); g0.addColorStop(.58, "#02040c"); g0.addColorStop(1, "#000");
+    cx.globalCompositeOperation = "source-over"; cx.fillStyle = g0; cx.fillRect(0, 0, w, h);
+    const ox = w / 2, deep = Math.max(h - hz, hz); if (deep < 8) return;
+    const f = deep, sq = 91 * s / deep, ph = (t * 1000 / 2600) % 1;
+    cx.lineWidth = 1.3 * s;
+    const line = (x1, y1, x2, y2, a) => {
+      cx.strokeStyle = `rgba(170,235,255,${Math.min(1, a * 1.7).toFixed(3)})`; cx.beginPath(); cx.moveTo(x1, y1); cx.lineTo(x2, y2); cx.stroke();
+      cx.strokeStyle = `rgba(170,235,255,${Math.min(1, a * 1.7 * .6).toFixed(3)})`; cx.beginPath(); cx.moveTo(x1, 2 * hz - y1); cx.lineTo(x2, 2 * hz - y2); cx.stroke();
+    };
+    for (let k = -160; k <= 160; k++) { const X = k * sq; line(ox, hz, ox + f * X / .5, hz + f / .5, .34); }
+    for (let n = 0; n < 400; n++) {
+      const Z = 1 + (n - ph) * sq; if (Z <= .05) continue; const y = hz + f / Z; if (y > h + 2 && 2 * hz - y < -2) continue; if (y - hz < .7 * s) break;
+      line(0, y, w, y, Math.min(.5, (y - hz) / deep * 1.2));
+    }
+    // the horizon glows: pale light where floor and sky meet, and the bright line itself
+    const d = Math.min(deep, 110 * s), dn = cx.createLinearGradient(0, hz, 0, hz + d), up = cx.createLinearGradient(0, hz, 0, hz - d);
+    [dn, up].forEach(g => { g.addColorStop(0, "rgba(225,244,255,.42)"); g.addColorStop(.22, "rgba(160,220,255,.16)"); g.addColorStop(.6, "rgba(90,170,255,.05)"); g.addColorStop(1, "rgba(0,0,0,0)"); });
+    cx.fillStyle = dn; cx.fillRect(0, hz, w, d); cx.fillStyle = up; cx.fillRect(0, hz - d, w, d);
+    cx.save(); cx.shadowColor = "rgba(0,190,255,.6)"; cx.shadowBlur = 16 * s; cx.fillStyle = "#8fe9ff"; cx.fillRect(0, hz - s, w, 2 * s); cx.restore();
   }
 
   // colour along red → yellow → blue, t in 0..1
