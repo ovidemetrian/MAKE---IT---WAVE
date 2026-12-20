@@ -259,7 +259,7 @@
   // Two ways, a tap apart: GRID, the kit's own look (the lanes crowding into a glowing haze at the horizon),
   // and HAZE: the lanes melt away into that same soft haze before they reach the horizon, nothing dark in between.
   function neonGrid(cx, w, h, t, hz, haze) {
-    const s = Math.min(w, h) / 760;   // the kit is drawn for a phone screen; scaled so a video looks the same
+    const s = Math.min(w, h) / 760, lw = Math.min(w, h) / 345;   // tile size from the kit; lines drawn as heavy as the kit's on a phone screen
     const g0 = cx.createLinearGradient(0, 0, 0, h); g0.addColorStop(0, "#000"); g0.addColorStop(.58, "#02040c"); g0.addColorStop(1, "#000");
     cx.globalCompositeOperation = "source-over"; cx.fillStyle = g0; cx.fillRect(0, 0, w, h);
     const ox = w / 2, deep = Math.max(h - hz, hz); if (deep < 8) return;
@@ -269,12 +269,15 @@
     // the lanes toward the vanishing point: in HAZE they fade out along their length as they near the horizon
     const lane = (a, dir) => { if (!haze) return col(a); const g = cx.createLinearGradient(0, hz, 0, hz + dir * F);
       for (let k = 0; k <= 6; k++) { const p = k / 6; g.addColorStop(p, col(a * fz(p * F))); } return g; };
-    cx.lineWidth = 1.3 * s;
+    cx.lineWidth = lw;
     const dn = lane(.34 * 1.7, 1), up = lane(.34 * 1.7 * .6, -1);
-    const K = Math.ceil(.5 * w / (91 * s)) + 160;   // enough lanes to reach the far sides of any shape, so no empty gap opens along the horizon
+    // enough lanes to reach right down to the horizon across the whole width, so the floor and sky meet everywhere,
+    // with no empty wedges at the sides; drawn as one path per side, so it stays quick
+    const K = Math.min(4000, Math.ceil(w / 2 / sq));
+    const pd = new Path2D(), pu = new Path2D();
     for (let k = -K; k <= K; k++) { const X = k * sq, ex = ox + f * X / .5, ey = hz + f / .5;
-      cx.strokeStyle = dn; cx.beginPath(); cx.moveTo(ox, hz); cx.lineTo(ex, ey); cx.stroke();
-      cx.strokeStyle = up; cx.beginPath(); cx.moveTo(ox, hz); cx.lineTo(ex, 2 * hz - ey); cx.stroke(); }
+      pd.moveTo(ox, hz); pd.lineTo(ex, ey); pu.moveTo(ox, hz); pu.lineTo(ex, 2 * hz - ey); }
+    cx.strokeStyle = dn; cx.stroke(pd); cx.strokeStyle = up; cx.stroke(pu);
     // the cross lines rolling toward you
     for (let n = 0; n < 400; n++) {
       const Z = 1 + (n - ph) * sq; if (Z <= .05) continue; const y = hz + f / Z; if (y > h + 2 && 2 * hz - y < -2) continue; if (y - hz < .7 * s) break;
@@ -288,9 +291,9 @@
     [gd, gu].forEach(g => { g.addColorStop(0, `rgba(225,244,255,${.42 * hk})`); g.addColorStop(.22, `rgba(160,220,255,${.16 * hk})`); g.addColorStop(.6, `rgba(90,170,255,${.05 * hk})`); g.addColorStop(1, "rgba(0,0,0,0)"); });
     cx.fillStyle = gd; cx.fillRect(0, hz, w, d); cx.fillStyle = gu; cx.fillRect(0, hz - d, w, d);
     // where the two hazes meet: one soft, bright glow, so floor and sky melt together far away, with no line or dark band between
-    const m = 30 * s, gm = cx.createLinearGradient(0, hz - m, 0, hz + m);
-    gm.addColorStop(0, "rgba(170,228,255,0)"); gm.addColorStop(.3, "rgba(170,228,255,.55)"); gm.addColorStop(.5, "rgba(205,240,255,.82)");
-    gm.addColorStop(.7, "rgba(170,228,255,.55)"); gm.addColorStop(1, "rgba(170,228,255,0)");
+    const m = 42 * s, gm = cx.createLinearGradient(0, hz - m, 0, hz + m);
+    gm.addColorStop(0, "rgba(150,215,245,0)"); gm.addColorStop(.25, "rgba(150,215,245,.6)"); gm.addColorStop(.42, "rgba(165,222,250,.9)"); gm.addColorStop(.5, "rgba(170,225,252,.95)");
+    gm.addColorStop(.58, "rgba(165,222,250,.9)"); gm.addColorStop(.75, "rgba(150,215,245,.6)"); gm.addColorStop(1, "rgba(150,215,245,0)");
     cx.fillStyle = gm; cx.fillRect(0, hz - m, w, 2 * m);
   }
 
