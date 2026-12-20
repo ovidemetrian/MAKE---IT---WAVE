@@ -207,9 +207,9 @@
   // ripples more toward the free end and the folds catch the light; it doesn't follow the music, it's decoration.
   // Worked out on a small grid like the lava lamp, then smoothed up to full size.
   const FLAG = [[0, 43, 127], [252, 209, 22], [206, 17, 38]], B1 = .31, B2 = .69;   // the yellow a little wider than a third
-  // one long, very smooth blend like the colour-key button: a narrow blue at the left, a large yellow middle
-  // (about 10% wider), orange, and a narrow red at the right, each colour flowing straight into the next
-  const MELT = [[0, 12, 30, 92], [.06, 28, 58, 128], [.35, 224, 184, 22], [.5, 234, 192, 6], [.63, 232, 166, 2], [.78, 216, 100, 10], [.92, 196, 26, 14], [1, 150, 10, 16]];
+  // one long, very smooth blend like the colour-key button, balanced on the centre: the yellow exactly in the middle,
+  // the blue and the red the same width, each side the mirror of the other
+  const MELT = [[0, 10, 26, 86], [.1, 30, 62, 150], [.36, 226, 186, 24], [.5, 236, 194, 6], [.64, 232, 170, 4], [.77, 218, 104, 12], [.9, 196, 26, 14], [1, 140, 10, 16]];
   function melted(x) { x = Math.max(0, Math.min(1, x));
     for (let i = 1; i < MELT.length; i++) if (x <= MELT[i][0]) { const a = MELT[i - 1], b = MELT[i], e = (x - a[0]) / (b[0] - a[0]);   // straight blend: no bands, very smooth
       return [a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e, a[3] + (b[3] - a[3]) * e]; }
@@ -228,7 +228,7 @@
       if (melt) {
         // MELT: one very wide, clean gradient, blue → sky → pale gold → yellow → orange → red (never through muddy olive),
         // in near-straight lanes that sway very slowly, so the colours keep flowing into each other. No shadows.
-        const sx = nx + .045 * Math.sin(t * .09 + ny * 1.3) + .02 * Math.sin(t * .05 - ny * 2.1);
+        const sx = nx + .012 * Math.sin(t * .09 + ny * 1.3) + .006 * Math.sin(t * .05 - ny * 2.1);   // only a whisper of sway, so the yellow stays centred
         const c = melted(sx), br = 1 + .04 * Math.sin(nx * 2 + t * .07);
         d[k] = Math.min(255, c[0] * br); d[k + 1] = Math.min(255, c[1] * br); d[k + 2] = Math.min(255, c[2] * br); d[k + 3] = 255; continue;
       }
