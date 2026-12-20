@@ -1,7 +1,7 @@
 // Make It Wave: offline shell. Every file comes fresh from GitHub when online (no stale mix of old and new files);
 // the saved copy is only for offline.
-const CACHE = "make-it-wave-v19";
-const SHELL = ["./", "./index.html", "./scene.js?v=18", "./render.js?v=18", "./edit.js?v=18", "./mp4-muxer.js?v=18", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png", "./butterchurn.min.js?v=18", "./butterchurnPresets.min.js?v=18"];
+const CACHE = "make-it-wave-v20";
+const SHELL = ["./", "./index.html", "./scene.js?v=19", "./render.js?v=19", "./edit.js?v=19", "./mp4-muxer.js?v=19", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png", "./butterchurn.min.js?v=19", "./butterchurnPresets.min.js?v=19"];
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", e => {

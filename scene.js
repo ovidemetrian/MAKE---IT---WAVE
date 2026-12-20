@@ -94,8 +94,9 @@
       cx.globalCompositeOperation = "source-over"; cx.drawImage(p, (w - dw) / 2, (h - dh) / 2, dw, dh);
       cx.fillStyle = `rgba(0,0,0,${.28 - st.bass * .08})`; cx.fillRect(0, 0, w, h);
     } else if (bg === "tricolor") {
-      // TRICOLOR: Romania's red, yellow and blue as a lava lamp, melting into each other at random
-      lava(cx, w, h, t, st);
+      // TRICOLOR: Romania's red, yellow and blue as a lava lamp, melting into each other at random;
+      // tap TRICOLOR a second time for FLAG: the blue, yellow and red stripes waving like a flag in the wind
+      if (st.tri === "flag") flag(cx, w, h, t, st); else lava(cx, w, h, t, st);
       cx.globalCompositeOperation = "lighter";
       // 4. twinkling sparks
       for (const s of SPARKS) {
@@ -197,6 +198,45 @@
     L.x.putImageData(L.img, 0, 0);
     cx.globalCompositeOperation = "source-over"; cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = "high";
     cx.drawImage(L.c, 0, 0, w, h);
+  }
+
+  // FLAG: Romania's flag (blue at the pole, yellow, red at the fly) waving in a steady wind. The cloth ripples more
+  // toward the free end, folds catch the light and fall into shade, and the bass gives it a gust.
+  // Worked out on a small grid like the lava lamp, then smoothed up to full size.
+  const FLAG = [[0, 43, 127], [252, 209, 22], [206, 17, 38]];
+  function flag(cx, w, h, t, st) {
+    const lw = Math.round(w >= h ? 320 : 320 * w / h), lh = Math.round(w >= h ? 320 * h / w : 320);
+    let L = st.flagC; if (!L || L.w !== lw || L.h !== lh) {
+      const c = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(lw, lh) : Object.assign(document.createElement("canvas"), { width: lw, height: lh });
+      L = st.flagC = { w: lw, h: lh, c, x: c.getContext("2d"), img: null }; L.img = L.x.createImageData(lw, lh);
+    }
+    st.gust = (st.gust || 0) * .96 + st.bass * .04;
+    const d = L.img.data, sp = 2.2 + st.gust * 1.5, edge = 1.5 / lw;
+    for (let y = 0, k = 0; y < lh; y++) for (let x = 0; x < lw; x++, k += 4) {
+      const nx = x / lw, ny = y / lh, reach = .25 + .75 * nx;   // calm at the pole, freer at the fly
+      const ph = nx * 9 - t * sp + ny * 2.2, ph2 = nx * 5.3 - t * sp * .63 - ny * 1.4;
+      const amp = (.034 + st.gust * .03) * reach;
+      const sx = nx + amp * (Math.sin(ph) + .6 * Math.sin(ph2));   // where on the cloth this point really is
+      // the stripe, with a softened seam so the edges don't stair-step when smoothed up
+      const s = sx * 3, i = Math.max(0, Math.min(2, Math.floor(s))), f = s - Math.floor(s);
+      let c = FLAG[i];
+      if (s > 0 && s < 3 && i < 2 && f > 1 - edge * 3) { const m = (f - (1 - edge * 3)) / (edge * 3), n = FLAG[i + 1]; c = [c[0] + (n[0] - c[0]) * m, c[1] + (n[1] - c[1]) * m, c[2] + (n[2] - c[2]) * m]; }
+      // light and shade from the slope of the folds
+      const slope = Math.cos(ph) + .48 * Math.cos(ph2);
+      const lit = (.74 + .42 * slope * reach) * (.92 + .08 * Math.sin(ny * 3.1 + t * .3));
+      const hi = Math.max(0, slope - .9) * 60 * reach;   // a soft shine along the crest of each fold
+      d[k] = Math.min(255, c[0] * lit + hi); d[k + 1] = Math.min(255, c[1] * lit + hi); d[k + 2] = Math.min(255, c[2] * lit + hi); d[k + 3] = 255;
+    }
+    L.x.putImageData(L.img, 0, 0);
+    cx.globalCompositeOperation = "source-over"; cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = "high";
+    cx.drawImage(L.c, 0, 0, w, h);
+  }
+
+  // FRAME: a thin plain white border round the whole picture (3 pixels in HD, 6 in 4K), switchable under EXTRAS
+  function frame(cx, w, h) {
+    const p = Math.max(1, Math.round(3 * Math.min(w, h) / 1080));
+    cx.globalCompositeOperation = "source-over"; cx.fillStyle = "#fff";
+    cx.fillRect(0, 0, w, p); cx.fillRect(0, h - p, w, p); cx.fillRect(0, 0, p, h); cx.fillRect(w - p, 0, p, h);
   }
 
   // colour along red → yellow → blue, t in 0..1
@@ -375,5 +415,5 @@
     return out;
   }
 
-  root.Scene = { makeState, feed, draw, spectrum, mark };
+  root.Scene = { makeState, feed, draw, spectrum, mark, frame };
 })(typeof self !== "undefined" ? self : window);
