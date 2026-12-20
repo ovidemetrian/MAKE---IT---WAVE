@@ -204,7 +204,8 @@
   // ripples more toward the free end and the folds catch the light; it doesn't follow the music, it's decoration.
   // Worked out on a small grid like the lava lamp, then smoothed up to full size.
   const FLAG = [[0, 43, 127], [252, 209, 22], [206, 17, 38]], B1 = .31, B2 = .69;   // the yellow a little wider than a third
-  const MELT = [[0, 0, 43, 127], [.17, 25, 92, 200], [.31, 105, 165, 238], [.41, 236, 226, 168], [.5, 252, 209, 22], [.66, 246, 152, 18], [.83, 226, 72, 28], [1, 206, 17, 38]];
+  // very dark blue at the left edge → bright blue → straight into warm gold and yellow (no white band) → orange → red → very dark red at the right edge
+  const MELT = [[0, 0, 8, 40], [.12, 0, 38, 120], [.26, 22, 90, 200], [.37, 60, 135, 222], [.45, 226, 196, 60], [.53, 252, 209, 22], [.67, 246, 150, 18], [.8, 214, 58, 26], [.9, 150, 14, 24], [1, 50, 0, 8]];
   function melted(x) { x = Math.max(0, Math.min(1, x));
     for (let i = 1; i < MELT.length; i++) if (x <= MELT[i][0]) { const a = MELT[i - 1], b = MELT[i], f = (x - a[0]) / (b[0] - a[0]), e = f * f * (3 - 2 * f);
       return [a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e, a[3] + (b[3] - a[3]) * e]; }
@@ -227,14 +228,14 @@
         const c = melted(sx), br = 1 + .04 * Math.sin(nx * 2 + t * .07);
         d[k] = Math.min(255, c[0] * br); d[k + 1] = Math.min(255, c[1] * br); d[k + 2] = Math.min(255, c[2] * br); d[k + 3] = 255; continue;
       }
-      const sx = nx + .03 * reach * (Math.sin(ph) + .6 * Math.sin(ph2));   // where on the cloth this point really is
+      const sx = nx + .018 * reach * (Math.sin(ph) + .6 * Math.sin(ph2));   // where on the cloth this point really is (the first edition: nearly straight seams)
       // blue, a slightly wider yellow, red, with a softened seam so the edges don't stair-step when smoothed up
       const tw = edge * 3, k1 = sm((sx - B1) / tw + .5), k2 = sm((sx - B2) / tw + .5), A = FLAG[0], Y = FLAG[1], Rd = FLAG[2];
       const c = [0, 1, 2].map(q => { const v = A[q] + (Y[q] - A[q]) * k1; return v + (Rd[q] - v) * k2; });
-      // light from the folds: brighter crests, only a light dip in the hollows, never black shadows
+      // light and shade from the folds, as in the first edition
       const slope = Math.cos(ph) + .48 * Math.cos(ph2);
-      const lit = .97 + .1 * slope * reach;
-      const hi = Math.max(0, slope - .9) * 45 * reach;   // a soft shine along the crest of each fold
+      const lit = (.78 + .3 * slope * reach) * (.92 + .08 * Math.sin(ny * 3.1 + t * .3));
+      const hi = Math.max(0, slope - .9) * 60 * reach;   // a soft shine along the crest of each fold
       d[k] = Math.min(255, c[0] * lit + hi); d[k + 1] = Math.min(255, c[1] * lit + hi); d[k + 2] = Math.min(255, c[2] * lit + hi); d[k + 3] = 255;
     }
     L.x.putImageData(L.img, 0, 0);
