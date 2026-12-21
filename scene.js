@@ -248,9 +248,18 @@
   }
 
   // FRAME: a plain white border round the whole picture: THIN is 3 pixels in HD (6 in 4K), THICK is double that
-  function frame(cx, w, h, thick) {
+  // ROUND: the same border with rounded corners like a phone screen, the picture's corners outside the curve in black
+  function frame(cx, w, h, thick, round) {
     const p = Math.max(1, Math.round((thick ? 6 : 3) * Math.min(w, h) / 1080));
-    cx.globalCompositeOperation = "source-over"; cx.fillStyle = "#fff";
+    cx.globalCompositeOperation = "source-over";
+    if (round) {
+      const r = Math.round(Math.min(w, h) * .055), shape = (x, y, W, H, rr) => { const q = new Path2D(); q.roundRect(x, y, W, H, rr); return q; };
+      const outer = new Path2D(); outer.rect(0, 0, w, h); outer.addPath(shape(p / 2, p / 2, w - p, h - p, r));
+      cx.fillStyle = "#000"; cx.fill(outer, "evenodd");   // the corners outside the curve
+      cx.strokeStyle = "#fff"; cx.lineWidth = p; cx.stroke(shape(p / 2, p / 2, w - p, h - p, r));
+      return;
+    }
+    cx.fillStyle = "#fff";
     cx.fillRect(0, 0, w, p); cx.fillRect(0, h - p, w, p); cx.fillRect(0, 0, p, h); cx.fillRect(w - p, 0, p, h);
   }
 
