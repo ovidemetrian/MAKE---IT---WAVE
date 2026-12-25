@@ -22,6 +22,7 @@
     box-shadow: 0 .55vmin 0 rgba(0,0,0,.55), 0 .9vmin 2vmin rgba(0,0,0,.5), inset 0 .35vmin 0 rgba(255,255,255,.28), inset 0 -.4vmin 0 rgba(0,0,0,.3);
     transition: transform .06s, box-shadow .06s, filter .2s; }
   .key svg { width: 46%; height: 46%; fill: #fff; overflow: visible; filter: drop-shadow(0 1px 1px rgba(0,0,0,.4)); }
+  .key svg { pointer-events: none; }   /* a tap on the drawing is a tap on the key */
   .key.down { transform: translateY(.5vmin); box-shadow: 0 .05vmin 0 rgba(0,0,0,.55), 0 .3vmin 1vmin rgba(0,0,0,.5), inset 0 .35vmin 0 rgba(255,255,255,.2), inset 0 -.2vmin 0 rgba(0,0,0,.3); }
   .key.on { filter: brightness(1.25) drop-shadow(0 0 2.2vmin rgba(255,220,140,.75)); }
   .key[disabled] { opacity: .35; }
@@ -105,13 +106,22 @@
   .box.sq .note { margin: .6cqmin 0 0; font-size: max(10px, 2.4cqmin); min-height: 1.2em; }
   .box.sq .r5 .opt:not(.nar) { display: grid; grid-template-rows: 6.6cqmin auto; place-items: center; align-content: center; }
   .box.sq .gobar { margin-top: .6cqmin; gap: 3cqmin; align-items: center; }
-  .box.sq .gobar .key { width: 24%; padding: 2.2cqmin 0; font-size: max(11px, 2.8cqmin); border-radius: 1.8cqmin; }
-  .box.sq .gobar .link { font-size: max(9px, 2cqmin); padding: 2cqmin 1cqmin; }
+  .box.sq .gobar .key { width: 22%; padding: 2.2cqmin 0; font-size: max(11px, 2.8cqmin); border-radius: 1.8cqmin; }
+  .box.sq .gobar .link { font-size: max(8.5px, 2cqmin); padding: 2cqmin 0; letter-spacing: .12em; white-space: nowrap; }
   /* EDIT SONG: the song's outline with a red START handle and a blue END handle, the fades drawn on it */
   .editor { place-items: stretch; }
   .wv { width: 100%; height: 27cqmin; border-radius: 1.6cqmin; background: rgba(0,0,0,.4); border: 1px solid rgba(255,255,255,.22); touch-action: none; cursor: ew-resize; }
   .box.sq .edbar .key { width: 22%; font-size: max(9.5px, 2.3cqmin); padding: 2cqmin 0; }
   .box.sq .ednote { font-variant-numeric: tabular-nums; }
+  /* PREVIEW: the finished picture in its own shape, nothing else on it */
+  .pv { position: fixed; inset: 0; z-index: 8; background: #000; display: flex; flex-direction: column; padding: max(8px, env(safe-area-inset-top)) 8px max(12px, env(safe-area-inset-bottom)); gap: 10px; }
+  .pv[hidden] { display: none; }
+  .pvbox { flex: 1; min-height: 0; position: relative; }
+  .pvc { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .pvn { text-align: center; font: 800 12px/1.2 Montserrat, Arial, sans-serif; letter-spacing: .22em; color: rgba(255,255,255,.75); }
+  .pvbar { display: flex; justify-content: center; gap: 12px; }
+  .pvbar .key { width: auto; min-width: 88px; aspect-ratio: auto; padding: 14px 16px; border-radius: 12px; font: 800 14px/1 Montserrat, Arial, sans-serif; letter-spacing: .06em; }
+  .pvbar .key[hidden] { display: none; }
   .edname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>
 </head>
@@ -169,7 +179,7 @@
       <button class="opt" data-o="frame"><span class="frn">FRAME</span></button>
     </div>
     <div class="note qnote"></div>
-    <div class="row gobar"><button class="key k-blue go">MAKE</button><button class="key k-amber cancel">BACK</button><button class="link aboutlink">ABOUT · V37</button></div>
+    <div class="row gobar"><button class="key k-red preview">PREVIEW</button><button class="key k-blue go">MAKE</button><button class="key k-amber cancel">BACK</button><button class="link aboutlink">ABOUT · V38</button></div>
   </div></div>
 
   <div class="panel editor" hidden><div class="box sq">
@@ -207,6 +217,11 @@
 </div>
 
 <button class="badge" aria-label="Made by Ovi"><span class="bw"><span class="bt"><span class="b1">MADE BY&nbsp;</span><span class="b2">OVI</span><span class="b3">&nbsp;STYLE <span class="palm">🫴</span></span></span></span></button>
+<div class="pv" hidden>
+  <div class="pvbox"><canvas class="pvc"></canvas></div>
+  <div class="pvn"></div>
+  <div class="pvbar"><button class="key k-red pvshape">NEXT SHAPE</button><button class="key k-blue pvmake">MAKE</button><button class="key k-amber pvback">BACK</button></div>
+</div>
 <div class="about" hidden></div>
 <input type="file" class="picpick" accept="image/*" hidden>
 <input type="file" class="picker" accept="audio/*,.wav,.mp3,.m4a,.aac,.flac,.ogg" multiple hidden>
@@ -233,10 +248,35 @@
       an.getFloatTimeDomainData(td); win.set(td.subarray(512, 1536));
       Scene.feed(st, win, Scene.spectrum(win, spec), actx.sampleRate);
     } else { win.fill(0); for (let i = 0; i < win.length; i++) win[i] = Math.sin(now / 900 + i / 60) * .04; Scene.feed(st, win, Scene.spectrum(win, spec)); }
+    if (pvOn) { pvDraw(now); return; }
     if (look === "milkdrop") { if (viz) mdFrame(now); }
     else { Scene.draw(vx, view.width, view.height, Math.max(0, now - t0) / 1000, st, look); if (opt.frame) Scene.frame(vx, view.width, view.height, opt.frame % 2 === 0, opt.frame > 2); }
   }
   requestAnimationFrame(frame);
+
+  // PREVIEW: the video's own picture on screen, drawn by the same code that makes the file (shape, background, frame, signature)
+  let pvOn = false, pvI = 0, pvWas = false;
+  const pv = $(".pv"), pvc = $(".pvc"), px = pvc.getContext("2d", { alpha: false }), PVS = { h: [1280, 720], v: [720, 1280], s: [720, 720] };
+  function pvSet() {
+    const list = shapesOf(); pvI %= list.length; const k = list[pvI]; [pvc.width, pvc.height] = PVS[k];
+    $(".pvn").textContent = { h: "HORIZONTAL", v: "VERTICAL", s: "SQUARE" }[k] + (opt.k4 ? " · 4K" : " · HD") + (list.length > 1 ? " · " + (pvI + 1) + " / " + list.length : "");
+    $(".pvshape").hidden = list.length < 2;
+    if (viz && look === "milkdrop") { mdView.width = pvc.width; mdView.height = pvc.height; viz.setRendererSize(pvc.width, pvc.height); }
+  }
+  function pvDraw(now) {
+    const w = pvc.width, h = pvc.height, md = look === "milkdrop";
+    if (md) { if (viz) { mdFrame(now); px.drawImage(mdView, 0, 0, w, h); } } else Scene.draw(px, w, h, Math.max(0, now - t0) / 1000, st, look);
+    if (opt.frame) Scene.frame(px, w, h, opt.frame % 2 === 0, opt.frame > 2);
+    if (opt.mark) Scene.mark(px, w, h, st.bg === "green" && !md);
+  }
+  function pvOpen() { if (!shapesOf().length) return; pvI = 0; pvWas = !player.paused; pvSet(); pv.hidden = false; badge.hidden = true; pvOn = true; graph(); if (player.paused) player.play().catch(() => {}); }
+  function pvClose() { pvOn = false; pv.hidden = true; if (!pvWas) player.pause(); size(); dispatchEvent(new Event("resize")); paintOpts(); }
+  $(".preview").addEventListener("click", pvOpen);
+  $(".pvback").addEventListener("click", pvClose);   // back to the choices, just as they were
+  $(".pvshape").addEventListener("click", () => { pvI++; pvSet(); });
+  $(".pvmake").addEventListener("click", () => { pvClose(); run(); });
+  $(".pvbox").addEventListener("click", () => { player.paused ? player.play().catch(() => {}) : player.pause(); });   // tap the picture: play / pause
+  addEventListener("resize", () => { if (pvOn) setTimeout(pvSet, 0); });
 
   function graph() {
     if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
@@ -336,7 +376,7 @@
     document.querySelectorAll(".opt[data-o]").forEach(b => { const k = b.dataset.o; b.classList.toggle("on", k === "hd" ? !opt.k4 : k.startsWith("bg-") ? st.bg === k.slice(3) : k.startsWith("ac-") ? opt.accent === k.slice(3) : k.startsWith("pl-") ? Math.abs(placeOf(opt.place) - PL[k.slice(3)]) < .02 : !!opt[k]); });
     const n = files.length, sh = shapesOf().length, total = n * sh;
     $(".qnote").textContent = total ? (n > 1 ? n + " files × " : "") + sh + (sh > 1 ? " shapes" : " shape") + " = " + total + (total > 1 ? " videos" : " video") + (opt.k4 ? " in 4K" : "") + (look === "milkdrop" && opt.bg !== "field" ? " · MilkDrop paints its own background" : "") : "Pick at least one shape.";
-    $(".go").disabled = !total; badge.hidden = !opt.badge;
+    $(".go").disabled = $(".preview").disabled = !total; badge.hidden = !opt.badge;
   }
   document.querySelectorAll(".opt[data-o]").forEach(b => b.addEventListener("click", () => {
     const k = b.dataset.o;
@@ -570,9 +610,9 @@
   badge.addEventListener("pointermove", e => { if (!drag) return; if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) drag.m = moved = true; if (drag.m) { badge.style.left = e.clientX - drag.dx + "px"; badge.style.top = e.clientY - drag.dy + "px"; } });
   badge.addEventListener("pointerup", () => { const tap = drag && !drag.m; drag = null; if (tap) about.hidden = false; });
   about.innerHTML = `<button class="key k-amber close" style="width:56px;aspect-ratio:1" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="#fff" stroke-width="3"/></svg></button>
-    <h1>MAKE IT WAVE</h1><div class="small">version 37</div><div class="small">Audio in, dancing waves out.</div>
+    <h1>MAKE IT WAVE</h1><div class="small">version 38</div><div class="small">Audio in, dancing waves out.</div>
     <h2>WHAT IT IS</h2><p>A small video maker. Load any audio, a song or a NotebookLM podcast, and it makes a video for every screen, of dancing waves in red, yellow and blue over an ever-changing amber-to-navy colour field, with slow rays and twinkling sparks. No words on screen, so the video is ready for your own editing.</p>
-    <h2>HOW TO USE IT</h2><ul><li><b>Red key:</b> load audio. It starts playing so you can watch the waves.</li><li><b>Three-colour key:</b> change the look: Simple Waves (three ribbons), Complex Waves (six rainbow ribbons, bigger), Bars (a bouncing equalizer), Ring, or MilkDrop, the Winamp classic: colourful fractal shapes that melt into a new random preset every 25 seconds. The video uses the look you see.</li><li><b>Amber key:</b> play or pause.</li><li><b>Red key:</b> you can load several files at once; they play in order and become one video each.</li><li><b>Scissors key:</b> edit the song before it becomes a video. Drag the red START line and the blue END line on the song's outline (the nearest one follows your finger), nudge them with ◀ ▶, or tap AUTO TRIM to cut the silence at both ends. Choose a FADE IN and a FADE OUT. HEAR START and HEAR END play the edges so you can check them. The preview, the videos and SAVE SONG all use the edit; SAVE SONG gives you the fixed song alone as a WAV. RESET puts the song back as it was. The original file is never changed.</li><li><b>Blue key:</b> make the videos. Pick the shapes (horizontal for YouTube and TV, vertical for Shorts and Reels, square for Instagram, or all three), HD or 4K for the big screen, and the extras below. Then MAKE.</li><li>When they're done, tap <b>SAVE</b> on each one, or <b>SAVE ALL</b>.</li></ul>
+    <h2>HOW TO USE IT</h2><ul><li><b>Red key:</b> load audio. It starts playing so you can watch the waves.</li><li><b>Three-colour key:</b> change the look: Simple Waves (three ribbons), Complex Waves (six rainbow ribbons, bigger), Bars (a bouncing equalizer), Ring, or MilkDrop, the Winamp classic: colourful fractal shapes that melt into a new random preset every 25 seconds. The video uses the look you see.</li><li><b>Amber key:</b> play or pause.</li><li><b>Red key:</b> you can load several files at once; they play in order and become one video each.</li><li><b>Scissors key:</b> edit the song before it becomes a video. Drag the red START line and the blue END line on the song's outline (the nearest one follows your finger), nudge them with ◀ ▶, or tap AUTO TRIM to cut the silence at both ends. Choose a FADE IN and a FADE OUT. HEAR START and HEAR END play the edges so you can check them. The preview, the videos and SAVE SONG all use the edit; SAVE SONG gives you the fixed song alone as a WAV. RESET puts the song back as it was. The original file is never changed.</li><li><b>Blue key:</b> make the videos. Pick the shapes (horizontal for YouTube and TV, vertical for Shorts and Reels, square for Instagram, or all three), HD or 4K for the big screen, and the extras below. <b>PREVIEW</b> shows the finished picture in its real shape: tap it to play or pause, NEXT SHAPE for the others, BACK to change something. Then MAKE.</li><li>When they're done, tap <b>SAVE</b> on each one, or <b>SAVE ALL</b>.</li></ul>
     <h2>THE EXTRAS</h2><ul><li><b>TWO HOSTS:</b> a NotebookLM podcast has two voices. The picture leans amber when one speaks and blue when the other does, so viewers can see the conversation pass back and forth. It goes by voice pitch, so it's approximate.</li><li><b>BACKGROUND:</b> the warm-to-cool <b>colour field</b>; the <b>TRICOLOR</b>, Romania's red, yellow and blue as a lava lamp, melting into each other at random; or <b>GREEN SCREEN</b>, flat chroma green with nothing but the dancers on it, to key out and lay over your own video in any editor. The background also changes the live preview.</li><li><b>MADE BY OVI:</b> a small signature in the bottom-right corner of the video. Switch it off for a clean picture.</li><li><b>EDGE:</b> on any background: <b>NONE</b> (the start) keeps the waves clean, with nothing around them; <b>CLASSIC</b> puts a soft dark shadow under them; <b>WHITE</b> gives them a bright white rim, like neon tubes.</li><li><b>GRID:</b> the NEON GRID from the Director’s Desk: an endless floor of icy tiles rolling toward you, mirrored as a ceiling, with a glowing horizon right on the waves’ line. Move the waves and the horizon moves with them. Tap GRID again for <b>HAZE</b>: the lanes melt away into a soft glowing haze before they reach the horizon, with nothing dark in between. Tap again to go back.</li><li><b>FLAG:</b> tap TRICOLOR a second time and the lava lamp becomes Romania’s flag, blue, yellow and red, waving very slowly in a soft wind, as calm decoration behind the waves. Tap it a third time for <b>MELT</b>: one long, very smooth blend, balanced on the centre: the yellow exactly in the middle, the blue at the left and the red at the right the same width. Tap again to go back to the lava lamp.</li><li><b>FRAME:</b> a plain white border round the whole picture, to set it apart. Tap once for <b>THIN</b> (3 pixels in HD, 6 in 4K), again for <b>THICK</b> (double), again for <b>ROUND THIN</b> and <b>ROUND THICK</b>: the same borders with rounded corners like a phone screen. Tap again for none.</li><li><b>RIPPLES:</b> thin red, yellow and blue rings spreading from the centre like a drop in water, one on each kick drum, with a slow sonar ping when the music is quiet. Switch them off for a calmer picture.</li><li><b>MOVE THE WAVE:</b> drag up or down on the picture to put the waves anywhere, so they don't cover what matters in your photo; UP, MIDDLE and DOWN in the make panel are quick presets. The video uses the same spot.</li><li><b>Clean screen:</b> tap anywhere on the picture to hide the keys; tap again to bring them back.</li><li><b>BADGE:</b> the glowing badge in the app, reading MADE BY OVI, then sliding over to OVI STYLE 🫴 and back. Drag it anywhere, tap it for this page, or switch it off. ABOUT in the make panel still opens this page.</li></ul>
     <h2>HOW IT'S MADE</h2><p>The video isn't filmed off the screen. It's built frame by frame from the sound file, in the background, usually faster than real time, and written straight into the phone's storage. The sound doesn't need to play, the screen can do other things, and a phone call only pauses it. Long podcasts: use NotebookLM's WAV download. It's read piece by piece, so an hour never has to fit in memory.</p>
     <p class="small">If the phone closes the app completely (very low memory), the video stops there, so plug in the charger for long ones.</p>
