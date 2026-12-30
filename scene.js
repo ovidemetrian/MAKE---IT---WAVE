@@ -394,20 +394,16 @@
     const e = cx.createRadialGradient(w / 2, h / 2, u * .3, w / 2, h / 2, Math.hypot(w, h) / 2); e.addColorStop(0, "rgba(5,2,16,0)"); e.addColorStop(1, "rgba(5,2,16,.3)"); cx.fillStyle = e; cx.fillRect(0, 0, w, h);
   }
 
-  // FRAME: a plain white border round the whole picture: THIN is 3 pixels in HD (6 in 4K), THICK is double that
-  // ROUND: the same border with rounded corners like a phone screen, the picture's corners outside the curve in black
+  // FRAME: a white border set inside a thin black edge, so phones that don't centre the picture never cut the white line.
+  // In HD: 4 pixels of black, then the white line, THIN 4 pixels, THICK 7 (all doubled in 4K).
+  // ROUND: the same with rounded corners like a phone screen, the picture's corners outside the curve in black
   function frame(cx, w, h, thick, round) {
-    const p = Math.max(1, Math.round((thick ? 6 : 3) * Math.min(w, h) / 1080));
+    const k = Math.min(w, h) / 1080, m = Math.max(1, Math.round(4 * k)), p = Math.max(1, Math.round((thick ? 7 : 4) * k)), W = w - 2 * m, H = h - 2 * m;
+    const r = round ? Math.round(Math.min(w, h) * .055) : 0;
+    const box = (d, rr) => { const q = new Path2D(); if (rr > 0) q.roundRect(m + d, m + d, W - 2 * d, H - 2 * d, rr); else q.rect(m + d, m + d, W - 2 * d, H - 2 * d); return q; };
     cx.globalCompositeOperation = "source-over";
-    if (round) {
-      const r = Math.round(Math.min(w, h) * .055), shape = (x, y, W, H, rr) => { const q = new Path2D(); q.roundRect(x, y, W, H, rr); return q; };
-      const outer = new Path2D(); outer.rect(0, 0, w, h); outer.addPath(shape(p / 2, p / 2, w - p, h - p, r));
-      cx.fillStyle = "#000"; cx.fill(outer, "evenodd");   // the corners outside the curve
-      cx.strokeStyle = "#fff"; cx.lineWidth = p; cx.stroke(shape(p / 2, p / 2, w - p, h - p, r));
-      return;
-    }
-    cx.fillStyle = "#fff";
-    cx.fillRect(0, 0, w, p); cx.fillRect(0, h - p, w, p); cx.fillRect(0, 0, p, h); cx.fillRect(w - p, 0, p, h);
+    const edge = new Path2D(); edge.rect(0, 0, w, h); edge.addPath(box(round ? p / 2 : 0, r)); cx.fillStyle = "#000"; cx.fill(edge, "evenodd");   // the black edge
+    const line = box(0, r ? r + p / 2 : 0); line.addPath(box(p, r ? r - p / 2 : 0)); cx.fillStyle = "#fff"; cx.fill(line, "evenodd");             // the white line inside it
   }
 
   // NEON GRID, from the OVI STYLE kit (backgrounds/neon-grid.js), drawn into the picture so the video has it too:
