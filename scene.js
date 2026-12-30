@@ -95,6 +95,8 @@
     } else if (bg === "green") {
       // GREEN SCREEN: flat broadcast chroma green, nothing else behind the dancers, so it keys out cleanly
       cx.globalCompositeOperation = "source-over"; cx.fillStyle = "#00b140"; cx.fillRect(0, 0, w, h);
+    } else if (bg === "flowers") {
+      flowers(cx, w, h, t, st);
     } else if (bg === "picture" && st.pic) {
       // PICTURE: the person's own photo, filling the frame (cropped to fit, never stretched), dimmed a little so the waves stand out
       const p = st.pic, f = Math.max(w / p.width, h / p.height), dw = p.width * f, dh = p.height * f;
@@ -169,7 +171,7 @@
     if (bg === "green") return;
     // soft vignette so the edges sit back
     const vg = cx.createRadialGradient(ox, oy, u * .35, ox, oy, Math.hypot(w, h) * .62);
-    vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.45)");
+    vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, bg === "flowers" ? "rgba(0,0,0,.2)" : "rgba(0,0,0,.45)");
     cx.fillStyle = vg; cx.fillRect(0, 0, w, h);
   }
 
@@ -245,6 +247,103 @@
     L.x.putImageData(L.img, 0, 0);
     cx.globalCompositeOperation = "source-over"; cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = "high";
     cx.drawImage(L.c, 0, 0, w, h);
+  }
+
+  // FLOWERS: a garden of kaleidoscope flowers in jewel colours with ink-black outlines, packed edge to edge. Each one
+  // turns slowly, its heart against its petals, swells a little with the bass, and melts from one colouring to the next.
+  // Every flower is drawn from curves once, kept, and then only turned and copied, so it stays quick and sharp in 4K.
+  const FP = [   // colourings: outer petal, its light, inner petal, its light, accent, second accent, heart
+    ["#0f8f86", "#7ff0cf", "#123f63", "#2c7fa6", "#c6f22e", "#ff7a3c", "#3df06a"],
+    ["#6a1fb8", "#c58bff", "#d8432f", "#ffb469", "#ffd98a", "#3b4be0", "#ff9d3a"],
+    ["#4f8f1e", "#d9f27a", "#12591f", "#3fae3a", "#ff3f5e", "#a04be0", "#ffb53a"],
+    ["#c0147a", "#ff8fd0", "#7a0f2c", "#d92a4a", "#6f7bff", "#35e0c8", "#e07bff"],
+    ["#1d35c9", "#8fb6ff", "#2a0f7a", "#6a3fe0", "#2fe6d0", "#ff5fa8", "#5fd0ff"],
+    ["#c9581a", "#ffc583", "#6b5a12", "#c2a52a", "#ff4fb0", "#29c7d8", "#ff5a4a"] ];
+  const mkC = (w, h) => typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(w, h) : Object.assign(document.createElement("canvas"), { width: w, height: h });
+  function flowerPart(kind, pal, part, S) {   // one flower layer on its own small canvas: part 0 the petals, part 1 the heart
+    const c = mkC(S, S), x = c.getContext("2d"), R = S / 2 * .985, [A, A2, B, B2, C, D, E] = FP[pal], INK = "#07060d";
+    x.translate(S / 2, S / 2); x.scale(R, R); x.lineJoin = "round"; x.lineCap = "round";
+    const ink = (f, lw) => { if (f) { x.fillStyle = f; x.fill(); } if (lw) { x.strokeStyle = INK; x.lineWidth = lw; x.stroke(); } };
+    const shade = (r0, r1, a, b) => { const g = x.createLinearGradient(0, -r0, 0, -r1); g.addColorStop(0, a); g.addColorStop(1, b); return g; };
+    const around = (n, off, fn) => { for (let i = 0; i < n; i++) { x.save(); x.rotate((i + off) * TAU / n); fn(i); x.restore(); } };
+    const leaf = (r0, r1, wd, belly) => { const m = r0 + (r1 - r0) * belly; x.beginPath(); x.moveTo(0, -r0); x.bezierCurveTo(-wd, -(r0 + m) / 2, -wd * 1.1, -(m + (r1 - m) * .35), 0, -r1); x.bezierCurveTo(wd * 1.1, -(m + (r1 - m) * .35), wd, -(r0 + m) / 2, 0, -r0); x.closePath(); };
+    const drop = (r0, r1, wd) => { x.beginPath(); x.moveTo(0, -r0); x.bezierCurveTo(-wd * .5, -(r0 + (r1 - r0) * .35), -wd * 1.25, -r1, 0, -r1); x.bezierCurveTo(wd * 1.25, -r1, wd * .5, -(r0 + (r1 - r0) * .35), 0, -r0); x.closePath(); };
+    const dot = (r, q, f, lw) => { x.beginPath(); x.arc(0, -r, q, 0, TAU); ink(f, lw); };
+    const veins = (r0, r1, wd, col) => { x.strokeStyle = col; x.lineWidth = .006; for (const s of [-1, -.5, 0, .5, 1]) { x.beginPath(); x.moveTo(0, -r0); x.quadraticCurveTo(s * wd, -(r0 + r1) / 2, s * wd * .25, -r1); x.stroke(); } };
+    if (kind === 0) {            // LOTUS: ten veined petals with an eye, striped drops in between
+      if (part === 0) {
+        around(10, .5, () => { drop(.5, .97, .15); ink(D, .018); x.save(); x.clip();
+          [C, A2, B2].forEach((k, i) => { x.strokeStyle = k; x.lineWidth = .034; x.beginPath(); x.moveTo(-.09 + i * .075, -.56); x.bezierCurveTo(.05 + i * .06, -.68, -.13 + i * .06, -.8, .01 + i * .06, -1); x.stroke(); }); x.restore(); drop(.5, .97, .15); ink(0, .018); });
+        around(10, 0, () => { leaf(.2, .95, .21, .5); ink(shade(.3, .95, A, A2), .026); veins(.42, .9, .13, "rgba(0,0,0,.5)"); drop(.36, .63, .085); ink(INK); dot(.56, .058, D, .008); dot(.565, .032, C, .006); });
+        around(20, .5, () => dot(.975, .016, C, .006));
+      } else {
+        around(10, .5, () => { leaf(.1, .52, .13, .55); ink(shade(.15, .52, B, B2), .02); x.strokeStyle = "rgba(0,0,0,.45)"; x.lineWidth = .007; x.beginPath(); x.moveTo(0, -.14); x.lineTo(0, -.49); for (const q of [.25, .33, .41]) { x.moveTo(-.05, -q - .05); x.lineTo(0, -q); x.lineTo(.05, -q - .05); } x.stroke(); });
+        around(10, 0, () => { leaf(.03, .3, .062, .6); ink(shade(.05, .3, E, C), .014); drop(.12, .24, .022); ink(A2, .006); });
+        x.beginPath(); x.arc(0, 0, .05, 0, TAU); ink(D, .012);
+      }
+    } else if (kind === 1) {     // ROSETTE: rings of round scallops, a heart of long stamens
+      const scal = (n, off, r, q, cols) => around(n, off, () => cols.forEach((k, i) => { const z = q * (1 - i / cols.length * .85); x.beginPath(); x.arc(0, -r + i * q * .1, z, 0, TAU); ink(k, i ? .006 : .014); }));
+      if (part === 0) {
+        x.beginPath(); x.arc(0, 0, .8, 0, TAU); ink(A);
+        scal(12, 0, .77, .215, [A2, A, B2, A, C]);
+        scal(12, .5, .62, .185, [C, B, B2, B, D]);
+        around(12, .5, () => { x.strokeStyle = "rgba(0,0,0,.4)"; x.lineWidth = .006; for (const s of [-.07, -.035, 0, .035, .07]) { x.beginPath(); x.moveTo(0, -.5); x.lineTo(s, -.68); x.stroke(); } });
+      } else {
+        around(12, 0, () => { leaf(.2, .58, .12, .62); ink(shade(.25, .58, D, A2), .014); veins(.3, .55, .06, "rgba(0,0,0,.4)"); });
+        x.beginPath(); x.arc(0, 0, .36, 0, TAU); ink(B, .014);
+        around(24, 0, () => { drop(.16, .335, .026); ink(C, .008); });
+        x.beginPath(); x.arc(0, 0, .17, 0, TAU); ink(D, .012); around(12, 0, () => dot(.125, .026, A2, .006)); x.beginPath(); x.arc(0, 0, .075, 0, TAU); ink(E, .01);
+      }
+    } else {                     // STAR: pointed double petals, domes and beads, a wheel for a heart
+      if (part === 0) {
+        around(8, .5, () => { leaf(.25, .93, .3, .45); ink(D, .02); leaf(.25, .82, .22, .45); ink(shade(.3, .82, A, D), .01); dot(.8, .022, C, .008); });
+        around(8, 0, () => { leaf(.25, .98, .23, .45); ink(A2, .02); leaf(.28, .9, .165, .45); ink(shade(.35, .9, B, A), .01); leaf(.45, .82, .07, .5); ink(C, .008); dot(.9, .02, E, .008); });
+      } else {
+        around(8, .5, () => { x.beginPath(); x.arc(0, -.44, .165, 0, TAU); ink(B2, .016); x.beginPath(); x.arc(0, -.4, .115, 0, TAU); ink(A, .008); });
+        around(8, 0, () => dot(.47, .045, C, .012));
+        x.beginPath(); x.arc(0, 0, .36, 0, TAU); ink(B, .016); x.beginPath(); x.arc(0, 0, .3, 0, TAU); ink("#fff3d6", .012);
+        around(6, 0, () => { leaf(.07, .29, .075, .4); ink(E, .012); }); around(6, .5, () => dot(.225, .028, D, .008));
+        x.beginPath(); x.arc(0, 0, .095, 0, TAU); ink(D, .014); x.beginPath(); x.arc(0, 0, .05, 0, TAU); ink(A2, .008);
+      }
+    }
+    return c;
+  }
+  function flowers(out, w, h, t, st) {
+    const u = Math.min(w, h), S = Math.min(1100, Math.max(64, Math.round(u * .66))), key = w + "x" + h;
+    let G = st.garden;
+    if (!G || G.key !== key) {
+      // the same garden for every shape: staggered rows of big flowers, overlapping so no gap stays open, small ones on the crossings
+      const L = [], step = u * .5, rowH = step * .82, cols = Math.ceil(w / step) + 1, rows = Math.ceil(h / rowH) + 1, x0 = (w - (cols - 1) * step) / 2, y0 = (h - (rows - 1) * rowH) / 2;
+      for (let r = 0; r < rows; r++) for (let c = -1; c <= cols; c++) {
+        const s = r * 31 + c * 7 + 40, X = x0 + (c + (r % 2 ? .5 : 0)) * step, Y = y0 + r * rowH;
+        L.push({ z: 0, x: X + (rnd(s) - .5) * step * .16, y: Y + (rnd(s + 9) - .5) * step * .16, r: u * (.29 + rnd(s + 3) * .04), k: (((c + r * 2) % 3) + 3) % 3, p: (((c * 2 + r * 3) % 6) + 6) % 6, d: (c + r) % 2 ? 1 : -1, f: rnd(s + 5) * TAU });
+        L.push({ z: 1, x: X + step * .5, y: Y + rowH * .34, r: u * (.1 + rnd(s + 13) * .045), k: (((c + r + 1) % 3) + 3) % 3, p: (((c * 2 + r * 3 + 3) % 6) + 6) % 6, d: (c + r) % 2 ? -1 : 1, f: rnd(s + 15) * TAU });
+      }
+      const m = u * .02;
+      G = st.garden = { key, S, art: {}, L: L.filter(o => o.x + o.r > -m && o.x - o.r < w + m && o.y + o.r > -m && o.y - o.r < h + m).sort((a, b) => a.z - b.z || a.f - b.f) };
+    }
+    const art = (k, p, q, z) => { const i = z * 1000 + k * 100 + p * 10 + q; return G.art[i] || (G.art[i] = flowerPart(k, p, q, z ? Math.ceil(G.S * .46) : G.S)); };   // the small flowers get their own small drawing: quicker and crisper
+    // the flowers move slowly, so the garden is repainted 15 times a second and copied in between: half the work or less
+    out.globalCompositeOperation = "source-over";
+    if (G.c && t >= G.t && t - G.t < .06) { out.drawImage(G.c, 0, 0); return; }
+    if (!G.c) { G.c = mkC(w, h); G.x = G.c.getContext("2d", { alpha: false }); }
+    G.t = t; const cx = G.x;
+    cx.fillStyle = "#0b0716"; cx.fillRect(0, 0, w, h);
+    cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = "low";
+    for (const o of G.L) {
+      // each flower keeps a colouring for a while, then melts into the next one, all at different moments
+      const a = t / 24 + o.f, n = Math.floor(a), mix = sm((a - n - .9) / .1), p = (o.p + n) % 6;
+      const r = o.r * (1 + .02 * Math.sin(t * .5 + o.f) + st.bass * (o.z ? .12 : .05));
+      for (let q = 0; q < 2; q++) {
+        const rr = r * (q ? 1 + st.kick * .04 : 1);
+        cx.save(); cx.translate(o.x, o.y); cx.rotate(o.f + t * o.d * (q ? -.07 : .045));
+        cx.drawImage(art(o.k, p, q, o.z), -rr, -rr, rr * 2, rr * 2);
+        if (mix > 0) { cx.globalAlpha = mix; cx.drawImage(art(o.k, (p + 1) % 6, q, o.z), -rr, -rr, rr * 2, rr * 2); }
+        cx.restore();
+      }
+    }
+    cx.fillStyle = `rgba(4,2,14,${.1 - st.bass * .06})`; cx.fillRect(0, 0, w, h);   // dimmed only a little, so the colours stay vivid
+    out.drawImage(G.c, 0, 0);
   }
 
   // FRAME: a plain white border round the whole picture: THIN is 3 pixels in HD (6 in 4K), THICK is double that
@@ -398,7 +497,7 @@
     const amp = h * (.2 + st.level * .06) * (1 + st.kick * .35 + st.bass * .2) * (.5 + .5 * ps);
     const soft = v => L * Math.tanh(v / L), rib = [], edge = st.accent !== "none", white = st.accent === "white";
     for (let k = 0; k < 3; k++) {
-      const c = white || st.bg === "picture" ? WAVES[k] : tint(WAVES[k], st.tintH, .22),   // clearly red, yellow and blue; the speaking host only leans them a little
+      const c = white || st.bg === "picture" || st.bg === "flowers" ? WAVES[k] : tint(WAVES[k], st.tintH, .22),   // clearly red, yellow and blue; the speaking host only leans them a little
          ph = t * (1.2 + k * .5) + k * 2.1, sh = (k - 1) * u * .018, path = new Path2D();
       for (let i = 0; i <= n; i++) {
         const x = i / n * w, j = Math.min(n - 1, i);
