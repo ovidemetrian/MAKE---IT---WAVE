@@ -16,7 +16,7 @@ Live: https://ovidemetrian.github.io/MAKE---IT---WAVE/ · installable from the p
 - **MADE BY OVI:** a small corner signature in the video (switchable), and the app's badge sits in the top-right corner: drag it anywhere, tap it for About, or switch it off.
 - **Waves on or off:** under EXTRAS, switch the dancers off to leave the background alone, still moving with the music.
 - **Edge:** on any background, **NONE** keeps the waves clean (the start), **CLASSIC** puts a soft dark shadow under them, **WHITE** gives them a bright white rim, like neon tubes. The waves run edge to edge and meet at one point on each side.
-- **Frame:** a plain white border round the whole picture under EXTRAS: tap for THIN (3 px in HD, 6 in 4K), again for THICK (double), then ROUND THIN and ROUND THICK (rounded corners like a phone screen), then none.
+- **Frame:** a white border round the whole picture, set inside a thin black edge (4 px in HD) so no phone cuts the line. Under EXTRAS: tap for THIN (4 px in HD, 8 in 4K), again for THICK (7 in HD, 14 in 4K), then ROUND THIN and ROUND THICK (rounded corners like a phone screen), then none.
 - **Ripples:** thin red, yellow and blue rings, each with an echo in the next colour, spread from the centre like a drop in water, one on each kick drum, plus a slow sonar ping in quiet stretches. On by default, switch off under EXTRAS (never on green screen).
 - **Move the wave by hand:** drag up or down on the picture to put the waves anywhere between 20% and 80% of the height; the video uses the same spot.
 - **Wave place:** UP, MIDDLE or DOWN puts the waves' centre line on the top third, the middle or the bottom third, so the picture behind stays visible. On a third the swing is smaller, so it never leaves the frame.
