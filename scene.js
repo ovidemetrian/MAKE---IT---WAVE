@@ -96,7 +96,7 @@
       // GREEN SCREEN: flat broadcast chroma green, nothing else behind the dancers, so it keys out cleanly
       cx.globalCompositeOperation = "source-over"; cx.fillStyle = "#00b140"; cx.fillRect(0, 0, w, h);
     } else if (bg === "flowers") {
-      flowers(cx, w, h, t, st);
+      if (st.flw === "kaleido") kaleido(cx, w, h, t, st); else flowers(cx, w, h, t, st);
     } else if (bg === "picture" && st.pic) {
       // PICTURE: the person's own photo, filling the frame (cropped to fit, never stretched), dimmed a little so the waves stand out
       const p = st.pic, f = Math.max(w / p.width, h / p.height), dw = p.width * f, dh = p.height * f;
@@ -163,7 +163,8 @@
     }
     st.tintH = bg === "green" ? .5 : H;      // green screen keeps the pure red, yellow and blue
     if (st.rip && bg !== "green") ripples(cx, w, h, t, st, u);
-    if (style === "bars") bars(cx, w, h, t, st, u, wy);
+    if (st.dance === false) { /* WAVES off: the background alone, still moving with the music */ }
+    else if (style === "bars") bars(cx, w, h, t, st, u, wy);
     else if (style === "ring") ring(cx, w, h, t, st, u, ox, oy);
     else if (style === "rainbow") rainbowWaves(cx, w, h, t, st, u, wy);
     else waves(cx, w, h, t, st, u, wy);
@@ -344,6 +345,53 @@
     }
     cx.fillStyle = `rgba(4,2,14,${.1 - st.bass * .06})`; cx.fillRect(0, 0, w, h);   // dimmed only a little, so the colours stay vivid
     out.drawImage(G.c, 0, 0);
+  }
+
+  // KALEIDOSCOPE: the cardboard tube Ovi built as a kid. Three strips of mirror make a triangle, with broken coloured glass
+  // at the end. Only one triangle of glass is really drawn; the mirrors do the rest, reflecting it again and again out to
+  // the edges, a little darker at each bounce. The tube turns slowly, the pieces tumble, and a kick gives it a nudge.
+  const GLASS = [[226, 18, 44], [255, 196, 20], [18, 74, 214], [10, 158, 92], [255, 112, 16], [138, 34, 200], [0, 176, 206], [236, 40, 140]];
+  const SHARDS = Array.from({ length: 54 }, (_, i) => { const n = 3 + (rnd(i + 201) * 4 | 0), big = i < 20;
+    return { c: GLASS[i % 8], r: Math.sqrt(rnd(i + 211)) * .74, a: rnd(i + 223) * TAU, v: .55 + rnd(i + 227) * .9, s: (rnd(i + 229) - .5) * 2.6, p: rnd(i + 233) * TAU, bead: i > 43,
+      z: i > 43 ? .03 + rnd(i + 239) * .035 : big ? .26 + rnd(i + 239) * .16 : .07 + rnd(i + 239) * .11,
+      pts: Array.from({ length: n }, (_, k) => { const q = (k + (rnd(i * 9 + k + 251) - .5) * .7) / n * TAU, d = .6 + rnd(i * 9 + k + 307) * .4; return [Math.cos(q) * d, Math.sin(q) * d]; }) }; });
+  function kaleido(cx, w, h, t, st) {
+    const u = Math.min(w, h), s = Math.round(u * .37), th = Math.ceil(s * .8661), pad = 3, key = w + "x" + h;
+    let K = st.kal;
+    if (!K || K.key !== key) { const cell = mkC(s + pad * 2, th + pad * 2), hex = mkC(s * 2 + 4, th * 2 + 4);
+      K = st.kal = { key, cell, x: cell.getContext("2d", { alpha: false }), hex, hx: hex.getContext("2d"), ang: K ? K.ang : 0, t }; }
+    const dt = Math.max(0, Math.min(.1, t - K.t)); K.t = t; K.push = (K.push || 0) * Math.pow(.04, dt) + st.kick * dt * 5;
+    K.ang += dt * (.13 + st.level * .12 + Math.min(1.1, K.push));
+    // 1. the glass, lit from behind, seen through the one real triangle
+    const x = K.x, mx = pad + s / 2, my = pad + th / 3, A = K.ang;
+    x.setTransform(1, 0, 0, 1, 0, 0); const lg = x.createRadialGradient(mx, my, 0, mx, my, s * .7); lg.addColorStop(0, "#5a3cff"); lg.addColorStop(.5, "#1c3fd8"); lg.addColorStop(1, "#a01fb0"); x.fillStyle = lg; x.fillRect(0, 0, K.cell.width, K.cell.height);
+    x.lineJoin = "round";
+    for (const g of SHARDS) {
+      // each piece tumbles at its own pace, so the same picture never comes back
+      const a = g.a + A * g.v, r = (g.r + .1 * Math.sin(A * 1.3 * g.v + g.p)) * s, q = g.p + A * g.s, z = g.z * s, c = g.c;
+      x.setTransform(Math.cos(q) * z, Math.sin(q) * z, -Math.sin(q) * z, Math.cos(q) * z, mx + Math.cos(a) * r, my + Math.sin(a) * r);
+      x.beginPath(); if (g.bead) x.arc(0, 0, 1, 0, TAU); else { g.pts.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.closePath(); }
+      const f = x.createLinearGradient(-1, -1, 1, 1), L = k => c.map(v => Math.min(255, v + (255 - v) * k) | 0), D = k => c.map(v => v * k | 0);
+      // real glass: the light comes through, so where two pieces lie over each other their colours mix
+      f.addColorStop(0, `rgb(${L(.72)})`); f.addColorStop(.45, `rgb(${L(.22)})`); f.addColorStop(1, `rgb(${D(.8)})`);
+      x.globalAlpha = .62; x.fillStyle = f; x.fill(); x.globalAlpha = 1;
+      const G2 = x.createRadialGradient(-.25, -.3, 0, 0, 0, 1); G2.addColorStop(0, `rgba(${L(.45)},${g.z < .2 ? .95 : .6})`); G2.addColorStop(.55, `rgba(${c},${g.z < .2 ? .85 : .45})`); G2.addColorStop(1, `rgba(${D(.6)},${g.z < .2 ? .8 : .3})`);
+      x.fillStyle = G2; x.fill(); x.lineWidth = s * .008 / z; x.strokeStyle = "rgba(8,3,22,.9)"; x.stroke();
+      x.lineWidth = s * .0028 / z; x.strokeStyle = "rgba(255,255,255,.75)"; x.beginPath();   // the light catching one broken edge
+      if (g.bead) x.arc(0, 0, .6, 3.4, 4.8); else { x.moveTo(g.pts[0][0] * .86, g.pts[0][1] * .86); x.lineTo(g.pts[1][0] * .86, g.pts[1][1] * .86); } x.stroke();
+    }
+    // 2. the mirrors: six triangles round a corner, every second one flipped
+    const H = K.hx, cxh = K.hex.width / 2, cyh = K.hex.height / 2; H.setTransform(1, 0, 0, 1, 0, 0); H.clearRect(0, 0, K.hex.width, K.hex.height);
+    for (let i = 0; i < 6; i++) { H.save(); H.translate(cxh, cyh); H.rotate((i % 2 ? i + 1 : i) * TAU / 6); if (i % 2) H.scale(1, -1);
+      H.beginPath(); H.moveTo(-1.2, -.8); H.lineTo(s + 1.2, -.8); H.lineTo(s / 2, th + 1.4); H.closePath(); H.clip(); H.drawImage(K.cell, -pad, -pad);
+      if (i % 2) { H.fillStyle = "rgba(6,2,20,.1)"; H.fillRect(-2, -2, s + 4, th + 4); } H.restore(); }   // a reflection is never quite as bright as the glass
+    // 3. that hexagon repeats out to the edges, as the mirrors see it
+    cx.globalCompositeOperation = "source-over"; cx.fillStyle = "#07030f"; cx.fillRect(0, 0, w, h); cx.imageSmoothingEnabled = true;
+    cx.save(); cx.translate(w / 2, h / 2); cx.rotate(A * .16);
+    const R = Math.hypot(w, h) / 2 + s, d = s * 1.7320508, N = Math.ceil(R / d) + 1;
+    for (let i = -N; i <= N; i++) for (let j = -N; j <= N; j++) { const X = i * d * .8660254, Y = (j + i / 2) * d; if (X * X + Y * Y > R * R) continue; cx.drawImage(K.hex, X - cxh, Y - cyh); }
+    cx.restore();
+    const e = cx.createRadialGradient(w / 2, h / 2, u * .3, w / 2, h / 2, Math.hypot(w, h) / 2); e.addColorStop(0, "rgba(5,2,16,0)"); e.addColorStop(1, "rgba(5,2,16,.3)"); cx.fillStyle = e; cx.fillRect(0, 0, w, h);
   }
 
   // FRAME: a plain white border round the whole picture: THIN is 3 pixels in HD (6 in 4K), THICK is double that
