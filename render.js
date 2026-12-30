@@ -2,7 +2,7 @@
 // It builds the video frame by frame from the audio file: faster than real time, no sound needed, and if the phone
 // is busy (a call, another app) the work simply freezes and carries on when the phone comes back. Nothing is lost.
 // The video is written straight to the phone's private app storage, so an hour never has to fit in memory.
-importScripts("mp4-muxer.js?v=41", "scene.js?v=41", "edit.js?v=41");
+importScripts("mp4-muxer.js?v=42", "scene.js?v=42", "edit.js?v=42");
 
 // MILKDROP (the Winamp classic, via Butterchurn): load it only when that look is chosen
 let MD = null;
@@ -17,7 +17,7 @@ function milkdrop() {
     get src() { return this._s; } };
   const tex = WebGL2RenderingContext.prototype.texImage2D;
   WebGL2RenderingContext.prototype.texImage2D = function (...a) { for (let i = 0; i < a.length; i++) if (a[i] instanceof self.Image) a[i] = a[i]._b; return tex.apply(this, a); };
-  importScripts("butterchurn.min.js?v=41", "butterchurnPresets.min.js?v=41");
+  importScripts("butterchurn.min.js?v=42", "butterchurnPresets.min.js?v=42");
   const bc = self.butterchurn.default || self.butterchurn, pk = self.butterchurnPresets.default || self.butterchurnPresets;
   const presets = pk.getPresets();
   return (MD = { bc, presets, names: Object.keys(presets) });
@@ -64,13 +64,14 @@ async function render(m) {
   // the shape: horizontal (YouTube, TV), vertical (Shorts, Reels) or square (Instagram); HD or 4K
   const dur = src.frames / src.rate, total = Math.ceil(dur * FPS);
   const base = m.shape === "v" ? [1080, 1920] : m.shape === "s" ? [1080, 1080] : [1920, 1080];
+  const garden = m.bg === "flowers" && m.flw !== "kaleido" && m.style !== "milkdrop";   // the moving garden is all fine detail: it gets twice the data, so the petals stay sharp
   let k4 = !!m.k4, W, H, vbps, vcodec = null;
   const vcfg = c => ({ codec: c, width: W, height: H, bitrate: vbps, framerate: FPS, latencyMode: "quality", avc: c.startsWith("avc") ? { format: "avc" } : undefined });
   for (const tryK4 of k4 ? [true, false] : [false]) {
     const z = tryK4 ? 2 : 1; W = base[0] * z; H = base[1] * z;
     // size the picture quality to the length: up to 6 Mbps in HD (16 in 4K), less for long files (an HD hour ≈ 1.2 GB)
     const px = W * H / (1920 * 1080);
-    vbps = Math.round(Math.max(2.5e6 * px * (tryK4 ? .7 : 1), Math.min(6e6 * px * (tryK4 ? .7 : 1), 9.6e9 * (tryK4 ? 3 : 1) / Math.max(dur, 1))));
+    vbps = Math.round(Math.max(2.5e6 * px * (tryK4 ? .7 : 1), Math.min((garden ? 12e6 : 6e6) * px * (tryK4 ? .7 : 1), 9.6e9 * (tryK4 ? 3 : 1) / Math.max(dur, 1))));
     vcodec = await pick(tryK4 ? ["avc1.640033", "avc1.4d0033", "vp09.00.51.08", "av01.0.12M.08"] : ["avc1.640028", "avc1.4d0028", "avc1.42e028", "vp09.00.40.08", "av01.0.08M.08"], c => VideoEncoder.isConfigSupported(vcfg(c)));
     if (vcodec) { k4 = tryK4; break; }
   }

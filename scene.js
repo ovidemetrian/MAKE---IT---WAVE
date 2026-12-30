@@ -250,8 +250,8 @@
     cx.drawImage(L.c, 0, 0, w, h);
   }
 
-  // FLOWERS: a garden of kaleidoscope flowers in jewel colours with ink-black outlines, packed edge to edge. Each one
-  // turns slowly, its heart against its petals, swells a little with the bass, and melts from one colouring to the next.
+  // FLOWERS: a garden of kaleidoscope flowers in jewel colours with ink-black outlines, packed edge to edge, and endless:
+  // the view wanders over it while every flower strays, turns both ways, jumps on the beat and melts into random colours.
   // Every flower is drawn from curves once, kept, and then only turned and copied, so it stays quick and sharp in 4K.
   const FP = [   // colourings: outer petal, its light, inner petal, its light, accent, second accent, heart
     ["#0f8f86", "#7ff0cf", "#123f63", "#2c7fa6", "#c6f22e", "#ff7a3c", "#3df06a"],
@@ -309,42 +309,58 @@
     }
     return c;
   }
+  // one steady random number per flower: row, column, and which question is being asked
+  const pick = (r, c, n) => rnd(r * 15.73 + c * 4.37 + n * 1.193 + 3.1);
   function flowers(out, w, h, t, st) {
     const u = Math.min(w, h), S = Math.min(1100, Math.max(64, Math.round(u * .66))), key = w + "x" + h;
     let G = st.garden;
-    if (!G || G.key !== key) {
-      // the same garden for every shape: staggered rows of big flowers, overlapping so no gap stays open, small ones on the crossings
-      const L = [], step = u * .5, rowH = step * .82, cols = Math.ceil(w / step) + 1, rows = Math.ceil(h / rowH) + 1, x0 = (w - (cols - 1) * step) / 2, y0 = (h - (rows - 1) * rowH) / 2;
-      for (let r = 0; r < rows; r++) for (let c = -1; c <= cols; c++) {
-        const s = r * 31 + c * 7 + 40, X = x0 + (c + (r % 2 ? .5 : 0)) * step, Y = y0 + r * rowH;
-        L.push({ z: 0, x: X + (rnd(s) - .5) * step * .16, y: Y + (rnd(s + 9) - .5) * step * .16, r: u * (.29 + rnd(s + 3) * .04), k: (((c + r * 2) % 3) + 3) % 3, p: (((c * 2 + r * 3) % 6) + 6) % 6, d: (c + r) % 2 ? 1 : -1, f: rnd(s + 5) * TAU });
-        L.push({ z: 1, x: X + step * .5, y: Y + rowH * .34, r: u * (.1 + rnd(s + 13) * .045), k: (((c + r + 1) % 3) + 3) % 3, p: (((c * 2 + r * 3 + 3) % 6) + 6) % 6, d: (c + r) % 2 ? -1 : 1, f: rnd(s + 15) * TAU });
-      }
-      const m = u * .02;
-      G = st.garden = { key, S, art: {}, L: L.filter(o => o.x + o.r > -m && o.x - o.r < w + m && o.y + o.r > -m && o.y - o.r < h + m).sort((a, b) => a.z - b.z || a.f - b.f) };
-    }
+    if (!G || G.key !== key) G = st.garden = { key, S, art: {}, C: G ? G.C : Math.random() * 900, r0: G ? G.r0 : Math.random() * 400 | 0, c0: G ? G.c0 : Math.random() * 400 | 0, tw: G ? G.tw : 0, beat: G ? G.beat : 0, pk: 0, bt: -1, t: -9, todo: Array.from({ length: 72 }, (_, i) => i) };
     const art = (k, p, q, z) => { const i = z * 1000 + k * 100 + p * 10 + q; return G.art[i] || (G.art[i] = flowerPart(k, p, q, z ? Math.ceil(G.S * .46) : G.S)); };   // the small flowers get their own small drawing: quicker and crisper
-    // the flowers move slowly, so the garden is repainted 15 times a second and copied in between: half the work or less
     out.globalCompositeOperation = "source-over";
-    if (G.c && t >= G.t && t - G.t < .06) { out.drawImage(G.c, 0, 0); return; }
+    if (G.c && t >= G.t && t - G.t < .028) { out.drawImage(G.c, 0, 0); return; }   // painted 30 times a second, like the video
     if (!G.c) { G.c = mkC(w, h); G.x = G.c.getContext("2d", { alpha: false }); }
-    G.t = t; const cx = G.x;
-    cx.fillStyle = "#0b0716"; cx.fillRect(0, 0, w, h);
+    const dt = Math.max(0, Math.min(.1, t - G.t)); G.t = t;
+    // the garden's own clock: it strolls when it's quiet and hurries when the music is up
+    G.C += dt * (.75 + st.level * .8); const C = G.C, sin = Math.sin;
+    if (st.kick > G.pk + .1 && (t - G.bt > .22 || t < G.bt)) { G.beat++; G.bt = t; } G.pk = st.kick;   // count the beats
+    G.tw += dt * st.kick * 1.1;                                                                       // each beat gives the wheels a push
+    // the view wanders over an endless garden: left, right, up, down, leaning and breathing, never on the same path twice
+    const X0 = u * (.95 * sin(C * .137) + .5 * sin(C * .083 + 2) + .16 * sin(C * .41 + 1)), Y0 = u * (.8 * sin(C * .113 + 4) + .5 * sin(C * .067 + 1) + .16 * sin(C * .37));
+    const lean = .3 * sin(C * .071) + .16 * sin(C * .127 + 3), zoom = 1.04 + .12 * sin(C * .093 + 1) + st.bass * .035, cl = Math.cos(lean) * zoom, sl = sin(lean) * zoom;
+    const step = u * .5, rowH = step * .82, reach = Math.hypot(w, h) / 2 / zoom + u * .42, L = [];
+    for (let r = Math.floor((Y0 - reach) / rowH); r <= (Y0 + reach) / rowH; r++) for (let c = Math.floor((X0 - reach) / step) - 1; c <= (X0 + reach) / step; c++) for (let z = 0; z < 2; z++) {
+      const R = r + G.r0, K = c + G.c0, n = z * 20, f = pick(R, K, n) * TAU, g = pick(R, K, n + 1) * TAU;
+      // every flower strays round its own place; the small ones roam much further, between the big ones
+      const roam = u * (z ? .15 : .032), mx = sin(C * (.31 + pick(R, K, n + 2) * .3) + f) + .6 * sin(C * .53 + g), my = sin(C * (.29 + pick(R, K, n + 3) * .3) + g) + .6 * sin(C * .47 + f);
+      const x = (c + (R % 2 ? .5 : 0) + (z ? .5 : 0)) * step + roam * mx - X0, y = (r + (z ? .34 : 0)) * rowH + roam * my - Y0;
+      // a third of them, different ones each time, jump on the beat; the rest swell and settle at their own moment
+      const pop = pick(R + G.beat * 3, K + G.beat, n + 4) < .34 ? st.kick * (z ? .3 : .11) : 0;
+      const rad = zoom * u * (z ? .1 + pick(R, K, n + 5) * .05 : .345 + pick(R, K, n + 5) * .035) * (1 + (z ? .2 : .045) * sin(C * .6 + g) + st.bass * (z ? .14 : .05) + pop);
+      const px = w / 2 + x * cl - y * sl, py = h / 2 + x * sl + y * cl;
+      if (px + rad < 0 || px - rad > w || py + rad < 0 || py - rad > h) continue;
+      L.push({ z, R, K, n, f, g, px, py, rad });
+    }
+    L.sort((a, b) => a.z - b.z || a.f - b.f);
+    const cx = G.x; cx.fillStyle = "#0b0716"; cx.fillRect(0, 0, w, h);
     cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = "low";
-    for (const o of G.L) {
-      // each flower keeps a colouring for a while, then melts into the next one, all at different moments
-      const a = t / 24 + o.f, n = Math.floor(a), mix = sm((a - n - .9) / .1), p = (o.p + n) % 6;
-      const r = o.r * (1 + .02 * Math.sin(t * .5 + o.f) + st.bass * (o.z ? .12 : .05));
+    for (const o of L) {
+      const { R, K, n, f, g, z } = o, k = pick(R, K, n + 6) * 3 | 0, d = pick(R, K, n + 7) < .5 ? -1 : 1;
+      // colours: each one holds for 5 to 11 seconds, then melts into another picked at random (never the same twice in a row)
+      const a = C / (5 + pick(R, K, n + 8) * 6) + f, i = Math.floor(a), mix = sm((a - i - .8) / .2), pal = j => (pick(R + j * 5, K + j, n + 9) * 3 | 0) * 2 + (j & 1);
       for (let q = 0; q < 2; q++) {
-        const rr = r * (q ? 1 + st.kick * .04 : 1);
-        cx.save(); cx.translate(o.x, o.y); cx.rotate(o.f + t * o.d * (q ? -.07 : .045));
-        cx.drawImage(art(o.k, p, q, o.z), -rr, -rr, rr * 2, rr * 2);
-        if (mix > 0) { cx.globalAlpha = mix; cx.drawImage(art(o.k, (p + 1) % 6, q, o.z), -rr, -rr, rr * 2, rr * 2); }
+        // petals and heart each have their own mind: they speed up, slow down, stop and turn back the other way
+        const turn = q ? -d * (C * .06 + 1.5 * sin(C * .23 + g) + .5 * sin(C * .61 + f) + G.tw * .9) : d * (C * .04 + 1.3 * sin(C * .19 + f) + .4 * sin(C * .47 + g) + G.tw * .45);
+        const rr = o.rad * (q ? 1 + st.kick * .05 : 1);
+        cx.save(); cx.translate(o.px, o.py); cx.rotate(f + lean + turn);
+        cx.drawImage(art(k, pal(i), q, z), -rr, -rr, rr * 2, rr * 2);
+        if (mix > 0) { cx.globalAlpha = mix; cx.drawImage(art(k, pal(i + 1), q, z), -rr, -rr, rr * 2, rr * 2); }
         cx.restore();
       }
     }
     cx.fillStyle = `rgba(4,2,14,${.1 - st.bass * .06})`; cx.fillRect(0, 0, w, h);   // dimmed only a little, so the colours stay vivid
     out.drawImage(G.c, 0, 0);
+    // draw one more flower for later in each quiet moment, so a new colour never makes the picture hiccup
+    if (G.todo.length) { const i = G.todo.pop(); art((i / 12 | 0) % 3, (i / 2 | 0) % 6, i % 2, i / 36 | 0); }
   }
 
   // KALEIDOSCOPE: the cardboard tube Ovi built as a kid. Three strips of mirror make a triangle, with broken coloured glass
